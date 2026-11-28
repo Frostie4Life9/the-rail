@@ -104,5 +104,7 @@ await page.click("[data-w=save]");
 check(await until(() => logJ().worn.some(w => w.date === new Date().toLocaleDateString("en-CA") && w.items.length === pick.length)), "suggested fit logged");
 const lw = logJ().worn.find(w => w.date === new Date().toLocaleDateString("en-CA") && w.items.length === pick.length);
 check(lw && lw.weather && lw.weather.hi === 38 && lw.kind === "class", "log keeps weather + occasion for learning " + JSON.stringify(lw && [lw.weather, lw.kind]));
+check(lw && lw.suggested && lw.suggested.length === pick.length && Array.isArray(lw.passed) && lw.passed.length >= 2,
+  "log keeps the suggested fit and the fits passed over " + JSON.stringify(lw && [lw.suggested?.length, lw.passed?.length]));
 check(!errors.length, "no page errors " + errors.join(" | "));
 await browser.close(); server.close();

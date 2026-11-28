@@ -11,6 +11,12 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   (5-fold by-day cross-validation, then writes TUNED). `FIXED` weights (rotation, safety, church formality) are policy
   and never learned. `personalize()` retunes on the device from the person's own worn log once ~12 fits exist.
   Backtest: `node test/engine-eval.mjs <the-rail-data>`; UI: `test/suggest.mjs`.
+  Taste signal (`tastePairs()`): the engine learns most from Skyler's own choices, not from Claude's sheets. A worn fit
+  logged from Suggest fits keeps `suggested` (the fit as offered) and `passed` (the other fits shown, up to 8); a fit
+  logged from a sheet gets the same from `from_plan` + that day's other sheet fits of the same occasion kind. Swaps
+  (wore vs. the piece put back, weight 4) and choices (wore vs. passed, 1.5) feed `engine-train.mjs` and `personalize()`.
+  The number to watch is "held-out YOUR CHOICES" in engine-train; one-swap is synthetic (a random swap is often just
+  as good a fit, so its ceiling is well under 100%). Nov 28 2026: 26 choice pairs, hand weights 54%, roughly a coin flip.
 - `sw.js` — offline shell + tile cache. `tiles/` — the original item photos, named by tag code (kept as
   sources). `cut/` — the same photos with the background removed (transparent WebP); the app shows `cut/`
   for any `tiles/` path and so does `rail.py sheet`. A new tile needs a matching `cut/<name>.webp`.

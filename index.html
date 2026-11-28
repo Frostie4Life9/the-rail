@@ -920,7 +920,7 @@ label.f textarea{min-height:60px;resize:vertical}
 <script src="cutout.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.11.27-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.11.28-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"]];
 const TYPES = {tee:"top",collared:"top",crewneck:"top",hoodie:"top",knit:"top",outerwear:"layer",
   trousers:"bottom",joggers:"bottom",shorts:"bottom",shoes:"shoes",socks:"socks",cap:"cap"};
@@ -1661,7 +1661,7 @@ function wearNote(c, logged) {
   const left = lim - wearsSinceWash(c) - (logged ? 0 : 1);
   return {t: `${it.colour}, ${left <= 0 ? "hamper after this" : `${left} more wear${left === 1 ? "" : "s"} before a wash`}`, warn: left <= 0};
 }
-function wearSheet({date, name, when, items: codes, n, weather, kind}) {
+function wearSheet({date, name, when, items: codes, n, weather, kind, suggested, passed}) {
   const existing = wornOn(date).find(w => n ? w.from_plan === `${date}#${n}` : w.name === name);
   const st = {items:[...(existing?.items || codes)], name: existing?.name || name, photo:null, photoUrl: existing?.photo ? photoSrc(existing.photo) : ""};
   const paint = sh => {
@@ -1716,6 +1716,9 @@ function wearSheet({date, name, when, items: codes, n, weather, kind}) {
         const wx = weather || existing?.weather, k = kind || existing?.kind;
         if (wx) rec.weather = {hi: Math.round(wx.hi), lo: Math.round(wx.lo), rain: Math.round(wx.rain || 0), snow: !!wx.snow, wind: Math.round(wx.wind || 0)};
         if (k) rec.kind = k;
+        const sug = suggested || existing?.suggested, pas = passed || existing?.passed;
+        if (sug) rec.suggested = sug;
+        if (pas && pas.length) rec.passed = pas;
         const payload = {rec};
         if (st.photo) {
           const slug = rec.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "fit";
@@ -1845,7 +1848,9 @@ function suggestSheet() {
       if (a === "again") { st.shown = st.shown.concat(st.fits.map(f => f.items)).slice(-12); st.salt++; return redo(); }
       if (a === "wear") {
         const f = st.fits[+b.dataset.i], occ = OCCASIONS.find(o => o[0] === st.kind);
-        sh.onclick = null; return wearSheet({date: todayStr(), name: f.name, when: occ[1], items: bySlot(f.items), weather: weather(), kind: st.kind});
+        // the other fits on screen and the batches passed over teach the engine what you chose; `suggested` shows any swaps you make
+        const passed = st.fits.filter(g => g !== f).map(g => g.items).concat(st.shown).slice(0, 8);
+        sh.onclick = null; return wearSheet({date: todayStr(), name: f.name, when: occ[1], items: bySlot(f.items), weather: weather(), kind: st.kind, suggested: f.items, passed});
       }
     };
   });

@@ -535,6 +535,53 @@
     return pairs;
   }
 
+  /** Real taste pairs from the worn log, the strongest signal the engine gets:
+   *   edit   - you started from a sheet or a suggestion and swapped a piece: what you wore beats the same fit with the
+   *            original piece put back (one pair per swapped slot).
+   *   choice - what you wore beats the other fits you were shown for the same occasion and weather: the fits passed
+   *            over in Suggest fits (`passed`), or the same day's sheet fits for the same kind of occasion.
+   *  Returns [{d, w, slot: "edit"|"choice", date}]. */
+  function tastePairs(data, {edit = 4, choice = 1.5} = {}) {
+    const worn = ((data.log && data.log.worn) || []).filter(x => x.items && x.items.length >= 3);
+    const plans = {}, wxBy = {};
+    ((data.log && data.log.planned) || []).forEach(p => { plans[p.date] = p; const x = parseWeather(p.subtitle); if (x) wxBy[p.date] = x; });
+    const before = d => ({wardrobe: data.wardrobe, laundry: data.laundry,
+      log: {worn: data.log.worn.filter(x => x.date < d), planned: (data.log.planned || []).filter(p => p.date < d)}});
+    const ctxs = {}, pairs = [];
+    for (const x of worn) {
+      if (x.didnt) continue;                                   // you said something didn't work: not a clean "yes"
+      let base = x.suggested || null, rivals = (x.passed || []).slice();
+      const m = /#(\d+)$/.exec(x.from_plan || ""), p = plans[x.date];
+      if (m && p) {
+        const picked = p.fits[+m[1] - 1];
+        if (picked) {
+          base = base || picked.items;
+          const k = guessOccasion(picked.when).kind;
+          p.fits.forEach((f, i) => { if (i !== +m[1] - 1 && guessOccasion(f.when).kind === k) rivals.push(f.items); });
+        }
+      }
+      if (!base && !rivals.length) continue;
+      const ctx = ctxs[x.date] || (ctxs[x.date] = prepare(before(x.date), {today: x.date}));
+      const wx = x.weather || wxBy[x.date] || {hi: 60, lo: 45, rain: 0, snow: false, wind: 0};
+      const o = x.kind ? {kind: x.kind, phase: guessOccasion(x.occasion).phase} : guessOccasion(x.occasion);
+      const out = split(data, x.items), F = outfitFeats(ctx, o, wx, out);
+      if (!F) continue;
+      const add = (nOut, w, slot) => {
+        const N = outfitFeats(ctx, o, wx, nOut); if (!N) return;
+        const d = {}; for (const k in F) d[k] = F[k]; for (const k in N) d[k] = (d[k] || 0) - N[k];
+        if (Object.keys(d).some(k => Math.abs(d[k]) > 1e-9)) pairs.push({d, w, slot, date: x.date});
+      };
+      if (base) {
+        const b = split(data, base);
+        for (const s of ["top", "bottom", "shoes", "socks", "cap", "layer"])
+          if (b[s] && out[s] && b[s] !== out[s]) add(Object.assign({}, out, {[s]: b[s]}), edit, "edit");
+      }
+      const seen = new Set([x.items.slice().sort().join()]);
+      for (const r of rivals) { const key = r.slice().sort().join(); if (seen.has(key)) continue; seen.add(key); add(split(data, r), choice, "choice"); }
+    }
+    return pairs;
+  }
+
   /** Pairwise logistic regression, pulled toward a prior so a handful of fits can't swing everything. */
   function train(pairs, prior = W, {lambda = 0.02, iters = 400, lr = 0.5} = {}) {
     const keys = Object.keys(prior).filter(k => !FIXED.has(k)), w = Object.assign({}, prior);
@@ -558,10 +605,10 @@
     if (worn.length < min) return null;
     const goods = worn.map(x => ({date: x.date, items: x.items, when: x.occasion, weather: x.weather, weight: x.didnt ? .3 : 1,
       occasion: x.kind ? {kind: x.kind, phase: guessOccasion(x.occasion).phase} : undefined}));
-    const pairs = makePairs(data, goods, {swaps: 2, randoms: 1, seed: worn.length});
+    const pairs = makePairs(data, goods, {swaps: 2, randoms: 1, seed: worn.length}).concat(tastePairs(data));
     return train(pairs, W, {lambda: 0.08, iters: 200});
   }
 
   return {suggest, suggestDay, scoreFit, check, prepare, attrs, feel, need, W, PRIOR, TUNED, HARD,
-    FIXED, makePairs, train, accuracy, personalize, guessOccasion, parseWeather, split, outfitFeats};
+    FIXED, makePairs, tastePairs, train, accuracy, personalize, guessOccasion, parseWeather, split, outfitFeats};
 });
