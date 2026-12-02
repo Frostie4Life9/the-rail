@@ -65,7 +65,7 @@ for (const scheme of ["light", "dark"]) {
   const shot = (n, full = false) => page.screenshot({ path: path.join(outDir, `${scheme}-${n}.png`), fullPage: full });
   const tag = scheme + ": ";
 
-  await page.goto(base);
+  await page.goto(base + "#owner");   // the GitHub-token form only shows to the owner
   await page.click("details.gh summary"); await page.fill("#s-token", "t"); await page.click("[data-act=save-cfg]");
   await page.waitForSelector(".looks .fit"); await page.waitForTimeout(900);
   const plan = log.planned.find(p => p.date === today);

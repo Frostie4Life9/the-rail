@@ -57,7 +57,7 @@ let fail = 0;
 const check = (c, m) => { if (!c) { console.error("FAIL:", m); fail++; } else console.log("ok:", m); };
 
 const browser = await chromium.launch();
-async function phone(email, sub, name, preset) {
+async function phone(email, sub, name, preset, at = "") {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, serviceWorkers: "block" });
   if (preset) await ctx.addInitScript(c => { if (!localStorage.getItem("rail.cfg")) localStorage.setItem("rail.cfg", c); }, JSON.stringify(preset));
   await ctx.route("https://api.github.com/**", async r => { const q = r.request(); const res = await fakeGitHub(q.method(), q.url(), q.headers()["authorization"], q.method() === "PUT" ? Promise.resolve(q.postData()) : null);
@@ -79,19 +79,20 @@ async function phone(email, sub, name, preset) {
   await ctx.route("https://api.open-meteo.com/**", r => r.fulfill({ contentType: "application/json", body: JSON.stringify({ daily: { time: [new Date().toLocaleDateString("en-CA")], temperature_2m_max: [52], temperature_2m_min: [34], precipitation_probability_max: [10], snowfall_sum: [0], wind_speed_10m_max: [8] } }) }));
   const page = await ctx.newPage();
   const errors = []; page.on("pageerror", e => errors.push(String(e)));
-  await page.goto(base);
+  await page.goto(base + at);
   return { ctx, page, errors };
 }
 
 // 1. A friend who hasn't been invited
 let A = await phone("friend@example.com", "f1", "Fran");
 await A.page.waitForSelector("#fake-google");
-check(await A.page.isVisible("text=invite-only"), "first visit lands on sign-in, says invite-only");
+check(await A.page.isVisible("#inv-code"), "first visit lands on sign-in, asks for an invite code");
+check(await A.page.isVisible("a[href='privacy.html']"), "sign-in links the privacy notice");
 check(!(await A.page.isVisible("#s-token")), "GitHub token form is tucked away");
 await A.page.screenshot({ path: path.join(outDir, "1-signin.png") });
 await A.page.click("#fake-google");
 await A.page.waitForSelector("#acct-msg:not([hidden])");
-check((await A.page.textContent("#acct-msg")).includes("invite list"), "uninvited friend told why");
+check((await A.page.textContent("#acct-msg")).includes("invite code"), "uninvited friend told why");
 
 // 2. The owner signs in (no GitHub token on this phone) and invites them
 const O = await phone("owner@example.com", "o1", "Skyler");
@@ -170,7 +171,36 @@ await P.page.evaluate(() => run("laundry", { at: new Date().toISOString() }));
 await P.page.waitForFunction(() => !queue.length, null, { timeout: 10000 });
 check(ghRepo.get("laundry.json").sha !== before, "owner's changes still land in his GitHub repo (via the Worker)");
 
-for (const x of [A, O, A2, P]) check(!x.errors.length, "no page errors " + x.errors.join(" | "));
+// 9. Invite code: the owner makes one, a stranger opens the link and signs up with it, then sends a problem report.
+await O.page.click(".gear, [data-tab=settings]").catch(() => {});
+await O.page.waitForSelector("#code-label");
+await O.page.fill("#code-label", "Therapist"); await O.page.fill("#code-max", "3"); await O.page.click("[data-act=make-code]");
+await O.page.waitForSelector("text=0 of 3 used");
+const code = await O.page.evaluate(() => codes.codes[0].code);
+check(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code), "owner made a code in Settings");
+await O.page.screenshot({ path: path.join(outDir, "9-owner-codes.png"), fullPage: true });
+const S = await phone("stranger@example.com", "s1", "Sam", null, "?code=" + code);
+await S.page.waitForSelector("#fake-google");
+check(await S.page.inputValue("#inv-code") === code, "invite link fills in the code");
+check(!S.page.url().includes("code="), "address bar tidied");
+await S.page.screenshot({ path: path.join(outDir, "9-stranger-signin.png"), fullPage: true });
+await S.page.click("#fake-google");
+await S.page.waitForSelector(".setup >> text=Add your first piece");
+check(true, "stranger with a code signs up and lands on setup");
+await S.page.click(".gear, [data-tab=settings]").catch(() => {});
+await S.page.waitForSelector("#rep-text");
+await S.ctx.route("https://geocoding-api.open-meteo.com/**", r => r.fulfill({ contentType: "application/json", body: JSON.stringify({ results: [{ name: "Boise", admin1: "Idaho", latitude: 43.6150, longitude: -116.2023 }] }) }));
+await S.page.fill("#town", "Boise"); await S.page.click("[data-act=set-town]");
+await S.page.waitForSelector("text=Boise, Idaho");
+check(await S.page.evaluate(() => cfg.lat === 43.62 && cfg.place === "Boise, Idaho"), "stranger sets their own town for the weather");
+await S.page.fill("#rep-text", "The camera button does nothing"); await S.page.click("[data-act=send-report]");
+await S.page.waitForSelector("text=Sent. Thank you!");
+await O.page.click("nav.tabs [data-tab=today]").catch(() => {}); await O.page.click(".gear, [data-tab=settings]").catch(() => {});
+await O.page.evaluate(() => loadInvites());
+await O.page.waitForSelector("text=The camera button does nothing");
+check(await O.page.isVisible("text=1 of 3 used"), "owner sees the code used and the report");
+await O.page.screenshot({ path: path.join(outDir, "9-owner-report.png"), fullPage: true });
+for (const x of [A, O, A2, P, S]) check(!x.errors.length, "no page errors " + x.errors.join(" | "));
 await browser.close(); server.close(); await mf.dispose();
 console.log(fail ? `${fail} failed` : "all passed");
 process.exit(fail ? 1 : 0);

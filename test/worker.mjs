@@ -171,6 +171,77 @@ ok(r.s === 404, '...with an empty closet');
 r = await call('DELETE', '/invites?email=friend@example.com', { token: OT });
 ok(r.s === 200, 'invite removed');
 
+// invite codes
+r = await call('POST', '/codes', { token: OT, body: { label: 'Therapist', max: 2 } });
+ok(r.s === 200 && /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(r.j.code) && r.j.max === 2, 'owner makes a code');
+const CODE = r.j.code;
+r = await call('POST', '/auth/google', { body: { credential: await gtoken({ sub: 's1', email: 'stranger1@example.com', given_name: 'Sam' }) } });
+ok(r.s === 403 && r.j.error === 'not invited', 'stranger without a code refused');
+r = await call('POST', '/auth/google', { body: { code: 'ZZZZ-ZZZZ', credential: await gtoken({ sub: 's1', email: 'stranger1@example.com' }) } });
+ok(r.s === 403 && r.j.error === 'bad code', 'wrong code refused');
+r = await call('POST', '/auth/google', { body: { code: CODE.toLowerCase().replace('-', ' '), credential: await gtoken({ sub: 's1', email: 'stranger1@example.com', given_name: 'Sam' }) } });
+ok(r.s === 200 && r.j.me.name === 'Sam' && r.j.me.storage === 'account', 'stranger signs up with a code (case and dash forgiving)');
+const ST = r.j.token;
+r = await call('POST', '/auth/google', { body: { credential: await gtoken({ sub: 's1', email: 'stranger1@example.com' }) } });
+ok(r.s === 200, 'code user signs back in without the code');
+r = await call('POST', '/auth/google', { body: { code: CODE, credential: await gtoken({ sub: 's2', email: 'stranger2@example.com' }) } });
+ok(r.s === 200, 'second use of a 2-use code');
+r = await call('POST', '/auth/google', { body: { code: CODE, credential: await gtoken({ sub: 's3', email: 'stranger3@example.com' }) } });
+ok(r.s === 403 && r.j.error === 'code used up', 'code used up after max');
+r = await call('GET', '/codes', { token: OT });
+ok(r.s === 200 && r.j.codes[0].used === 2 && r.j.usage.accounts >= 3, 'codes list shows uses and usage');
+r = await call('GET', '/invites', { token: OT });
+ok(r.j.users.some(u => u.email === 'stranger1@example.com' && u.code === CODE), 'people list shows which code they used');
+r = await call('POST', '/codes', { token: OT, body: {} });
+const C2 = r.j.code;
+ok(r.j.max === 25 && r.j.label === 'Invite code', 'code defaults');
+r = await call('PATCH', '/codes', { token: OT, body: { code: C2, off: true } });
+ok(r.s === 200, 'code turned off');
+r = await call('POST', '/auth/google', { body: { code: C2, credential: await gtoken({ sub: 's4', email: 'stranger4@example.com' }) } });
+ok(r.s === 403 && r.j.error === 'bad code', 'turned-off code refused');
+r = await call('PATCH', '/codes', { token: OT, body: { code: C2, off: false } });
+r = await call('POST', '/auth/google', { body: { code: C2, credential: await gtoken({ sub: 's4', email: 'stranger4@example.com' }) } });
+ok(r.s === 200, 'turned back on works');
+
+// reports
+r = await call('POST', '/report', { token: ST, body: { kind: 'report', text: 'The camera is black', ctx: { v: '2026.12.02-a', dev: 'iOS Safari' } } });
+ok(r.s === 200, 'problem report sent');
+r = await call('POST', '/report', { token: ST, body: { kind: 'error', text: 'TypeError: x is undefined', ctx: {} } });
+ok(r.s === 200, 'error report sent');
+r = await call('POST', '/report', { token: ST, body: { text: '   ' } });
+ok(r.s === 400, 'empty report refused');
+r = await call('POST', '/report', { body: { text: 'hi' } });
+ok(r.s === 401, 'report needs sign-in');
+r = await call('GET', '/reports', { token: ST });
+ok(r.s === 403, 'only owner reads reports');
+r = await call('GET', '/reports', { token: OT });
+ok(r.s === 200 && r.j.reports.length === 2 && r.j.reports[1].ctx.dev === 'iOS Safari' && r.j.reports[1].email === 'stranger1@example.com', 'owner reads reports with context');
+r = await call('DELETE', '/reports?id=' + r.j.reports[0].id, { token: OT });
+r = await call('GET', '/reports', { token: OT });
+ok(r.j.reports.length === 1, 'one report cleared');
+for (let i = 0; i < 10; i++) await call('POST', '/report', { token: ST, body: { text: 'spam ' + i } });
+r = await call('POST', '/report', { token: ST, body: { text: 'one more' } });
+ok(r.s === 429, 'reports are rate limited');
+
+// photo storage caps
+const big = new Uint8Array(1100 * 1024); big[0] = 0xFF; big[1] = 0xD8;
+r = await call('PUT', '/files/photos/items/big.jpg', { token: ST, body: { content: Buffer.from(big).toString('base64') } });
+ok(r.s === 200, 'large photo under the per-photo cap');
+
+// account cap
+const mf2 = new Miniflare({ modules: true, script: readFileSync('worker/rail-api.js', 'utf8'), compatibilityDate: '2026-08-01', d1Databases: ['DB'],
+  bindings: { GOOGLE_CLIENT_ID: CID, OWNER_EMAIL: 'owner@example.com', SECRET: 's', MAX_ACCOUNTS: '1', PHOTO_MB_TOTAL: '1', __TEST_JWKS: [jwk] } });
+const call2 = async (m, path, { token, body } = {}) => { const x = await mf2.dispatchFetch('https://rail.test' + path, { method: m, headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); return { s: x.status, j: await x.json() }; };
+r = await call2('POST', '/auth/google', { body: { credential: await gtoken({ sub: 'o1', email: 'owner@example.com' }) } });
+const O2 = r.j.token;
+r = await call2('POST', '/codes', { token: O2, body: { max: 5 } });
+const C3 = r.j.code;
+r = await call2('POST', '/auth/google', { body: { code: C3, credential: await gtoken({ sub: 'z1', email: 'z1@example.com' }) } });
+ok(r.s === 503 && r.j.error === 'full', 'sign-ups stop at MAX_ACCOUNTS');
+r = await call2('PUT', '/files/photos/items/a.jpg', { token: O2, body: { content: Buffer.from(big).toString('base64') } });
+ok(r.s === 507 && /photo space/.test(r.j.error), 'photos stop at PHOTO_MB_TOTAL');
+await mf2.dispose();
+
 r = await call('DELETE', '/owner/github', { token: OT });
 r = await call('GET', '/me', { token: OT });
 ok(r.j.me.storage === 'account', 'owner can disconnect the repo');

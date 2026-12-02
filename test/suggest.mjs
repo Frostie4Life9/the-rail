@@ -63,7 +63,7 @@ const logJ = () => JSON.parse(repo.get("fit-log.json").buf);
 const check = (c, m) => { if (!c) { console.error("FAIL:", m); process.exitCode = 1; } else console.log("ok:", m); };
 
 await page.route("https://api.open-meteo.com/**", r => r.abort());   // no network forecast in tests: today's sheet provides the weather
-await page.goto(base);
+await page.goto(base + "#owner");   // the GitHub-token form only shows to the owner
 await page.click("details.gh summary"); await page.fill("#s-token", "test-token"); await page.click("[data-act=save-cfg]");
 await page.waitForSelector(".fit");
 

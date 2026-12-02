@@ -25,7 +25,12 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   so the sync code is one path (`Store()` picks `API` or `GH` in index.html):
   - **Accounts** (friends, and the owner once set up): Google sign-in → the `rail-api` Worker (`worker/rail-api.js`,
     `wrangler.jsonc`, https://rail-api.skyfro04.workers.dev). Invite-only: OWNER_EMAIL plus emails the owner adds in
-    Settings. Friends' files and photos live in D1 (`rail`). The owner's files pass straight through to the private repo
+    Settings, or anyone with a live invite code (`codes` table: use limit, can be turned off; owner makes them in
+    Settings → Invite codes and shares `…/the-rail/?code=ABCD-1234`, which fills in the sign-in form). New sign-ups stop
+    at `MAX_ACCOUNTS` (default 60). Friends' files and photos live in D1 (`rail`). D1's free plan caps the database at
+    500 MB, so photos stop at `PHOTO_MB_TOTAL` (default 400) and 80 MB / 600 photos per person; a refused photo is
+    skipped and the piece still saves. Problem reports (Settings → Something wrong?) and uncaught app errors (max 5 per
+    visit) go to the `reports` table; the owner reads them in Settings. The owner's files pass straight through to the private repo
     `Frostie4Life9/the-rail-data` once the Worker has a GitHub token: when the owner signs in on a phone that has the
     token form filled, the app hands that token to the Worker (`POST /owner/github`, sealed in D1 with AES-GCM from
     `SECRET`) and drops it from the phone. A `GH_TOKEN` secret, if set, wins. Until then the owner signs in only to manage
@@ -34,6 +39,10 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
     change on main. Secrets (`SECRET`, `GH_TOKEN`) live only in Cloudflare.
   - **GitHub token** (the owner's original path, under "Owner: connect with a GitHub token" in Settings): a fine-grained
     token on the device, straight to `the-rail-data` (wardrobe.json, fit-log.json, laundry.json, photos/, tools/rail.py).
+- The GitHub-token form in Settings only shows when the phone already has a token, or with `#owner` on the address
+  (tests open `base + "#owner"`). Strangers never see it. Weather is Provo unless the person sets a town in Settings
+  (Open-Meteo geocoding; `cfg.lat/lon/place`, on the phone only). `privacy.html` is the privacy notice; keep it true
+  when what's stored changes.
 - Tests for accounts: `node test/worker.mjs` (Worker on a local D1) and `node test/accounts.mjs <out-dir>` (a friend's
   whole first visit in Playwright against the real Worker). Both need `miniflare@4`.
 - Adding a piece: `openCamera()` in index.html is an in-app viewfinder (getUserMedia) with a dashed outline per type

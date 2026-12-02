@@ -4,7 +4,9 @@
    with a version ("sha") so two phones can't overwrite each other. This Worker speaks that same shape, so the app's
    sync code is unchanged: it just talks here instead of to GitHub.
 
-   Who can sign in: the owner (OWNER_EMAIL) and anyone the owner has invited by email. Sign-in is Google's
+   Who can sign in: the owner (OWNER_EMAIL), anyone the owner has invited by email, and anyone with a live invite code
+   (a code has a use limit and can be switched off; the owner shares a link like ?code=ABCD-1234). New sign-ups stop at
+   MAX_ACCOUNTS so a leaked link can't fill the free tier. Sign-in is Google's
    ID token (the same OAuth client as Playback — both apps live on frostie4life9.github.io). The Worker checks it
    and hands back its own signed token (30 days, refreshed on every GET /me).
 
@@ -18,7 +20,7 @@
 
    Routes (all JSON unless noted; Authorization: Bearer <token> on everything except /health and /auth/google):
      GET    /health                       -> {ok, accounts}
-     POST   /auth/google {credential}     -> {token, me}        403 {error:'not invited'} if not on the list
+     POST   /auth/google {credential, code?} -> {token, me}     403 {error:'not invited'} / {error:'bad code'}; 503 when full
      GET    /me                           -> {me, token}
      DELETE /me                           deletes the account, its files and photos
      GET    /export                       -> {files:{path: json}, photos:[path]}
@@ -29,8 +31,14 @@
      GET    /invites                      owner: -> {invites:[{email, made, used}], users:[...]}
      POST   /invites {email}              owner
      DELETE /invites?email=               owner: takes the invite back (someone who already signed up keeps their account)
+     GET    /codes                        owner: -> {codes:[{code, label, max, used, made, off}]}
+     POST   /codes {label?, max?}         owner: makes a code
+     PATCH  /codes {code, off}            owner: switches a code off or back on
+     POST   /report {kind, text, ctx}     anyone signed in: a problem report ('report') or an app error ('error')
+     GET    /reports                      owner: -> {reports:[...], usage:{accounts, photo_mb}}
+     DELETE /reports?id=                  owner: clears one (no id: clears all)
 
-   Variables: GOOGLE_CLIENT_ID, OWNER_EMAIL, OWNER_REPO, ALLOW_ORIGINS (comma list). Secrets: SECRET, GH_TOKEN (optional).
+   Variables: GOOGLE_CLIENT_ID, OWNER_EMAIL, OWNER_REPO, ALLOW_ORIGINS (comma list), MAX_ACCOUNTS, PHOTO_MB_TOTAL. Secrets: SECRET, GH_TOKEN (optional).
    Binding: DB (D1). */
 
 const FILES = ['wardrobe.json', 'fit-log.json', 'laundry.json'];
@@ -47,7 +55,13 @@ function magicOk(path, b) {
 }
 const FILE_MAX = 1500 * 1024;          // decoded JSON text per file
 const PHOTO_MAX = 1200 * 1024;         // decoded image bytes
-const PHOTOS_PER_USER = 1500;
+const PHOTOS_PER_USER = 600;           // a big closet with a cut-out + original each, plus mirror pics
+const USER_PHOTO_MB = 80;              // per person
+// D1's free plan caps one database at 500 MB, and photos live in it. Stop new photos well before that.
+const photoCapMb = env => Number(env.PHOTO_MB_TOTAL) || 400;
+const maxAccounts = env => Number(env.MAX_ACCOUNTS) || 60;
+const CODE_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+const cleanCode = s => { s = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return s.length === 8 ? s.slice(0, 4) + '-' + s.slice(4) : ''; };
 const GOOGLE_ISS = ['https://accounts.google.com', 'accounts.google.com'];
 const TOKEN_DAYS = 30;
 
@@ -71,7 +85,7 @@ function corsHeaders(request, env) {
   const ok = allow.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   return ok ? {
     'Access-Control-Allow-Origin': origin, 'Vary': 'Origin',
-    'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, PUT, POST, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
     'Access-Control-Max-Age': '86400'
   } : { 'Vary': 'Origin' };
@@ -86,7 +100,10 @@ async function init(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS files (uid TEXT NOT NULL, path TEXT NOT NULL, body TEXT NOT NULL, sha TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (uid, path))'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS photos (uid TEXT NOT NULL, path TEXT NOT NULL, bytes BLOB NOT NULL, size INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (uid, path))'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS rl (k TEXT PRIMARY KEY, n INTEGER NOT NULL, exp INTEGER NOT NULL)'),
-    env.DB.prepare('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, at INTEGER NOT NULL)')
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, at INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, label TEXT NOT NULL, max INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL, off INTEGER NOT NULL DEFAULT 0)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS joins (uid TEXT PRIMARY KEY, code TEXT NOT NULL, at INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, email TEXT, kind TEXT NOT NULL, text TEXT NOT NULL, ctx TEXT NOT NULL, at INTEGER NOT NULL)')
   ]);
   ready = true;
 }
@@ -117,6 +134,7 @@ async function route(request, env) {
       await env.DB.batch([
         env.DB.prepare('DELETE FROM files WHERE uid = ?1').bind(me.uid),
         env.DB.prepare('DELETE FROM photos WHERE uid = ?1').bind(me.uid),
+        env.DB.prepare('DELETE FROM joins WHERE uid = ?1').bind(me.uid),
         env.DB.prepare('DELETE FROM users WHERE uid = ?1').bind(me.uid)
       ]);
       return json({ ok: true });
@@ -168,7 +186,7 @@ async function route(request, env) {
     if (M === 'GET') {
       const invites = (await env.DB.prepare('SELECT email, made, used FROM invites ORDER BY made DESC').all()).results || [];
       const users = (await env.DB.prepare(
-        'SELECT u.email, u.name, u.made, u.seen, (SELECT COUNT(*) FROM photos ph WHERE ph.uid = u.uid) AS photos FROM users u ORDER BY u.seen DESC').all()).results || [];
+        'SELECT u.email, u.name, u.made, u.seen, (SELECT COUNT(*) FROM photos ph WHERE ph.uid = u.uid) AS photos, (SELECT code FROM joins jn WHERE jn.uid = u.uid) AS code FROM users u ORDER BY u.seen DESC').all()).results || [];
       return json({ invites, users });
     }
     if (M === 'POST') {
@@ -187,7 +205,70 @@ async function route(request, env) {
     return json({ error: 'method not allowed' }, 405);
   }
 
+  if (p === '/report' && M === 'POST') {
+    const { j, err } = await body(request, 16384); if (err) return err;
+    const kind = j.kind === 'error' ? 'error' : 'report';
+    if (!(await limit(env, kind + ':' + me.uid, kind === 'error' ? 30 : 10, 3600))) return json({ error: 'too many reports, try again later' }, 429);
+    const text = String(j.text || '').replace(/\u0000/g, '').trim().slice(0, 4000);
+    if (!text) return json({ error: 'say what happened' }, 400);
+    const ctx = JSON.stringify(j.ctx && typeof j.ctx === 'object' ? j.ctx : {}).slice(0, 4000);
+    await env.DB.prepare('INSERT INTO reports (uid, email, kind, text, ctx, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(me.uid, me.email, kind, text, ctx, Date.now()).run();
+    // keep the table small: the newest 500
+    await env.DB.prepare('DELETE FROM reports WHERE id NOT IN (SELECT id FROM reports ORDER BY id DESC LIMIT 500)').run();
+    if (kind === 'error') console.warn('rail app error', me.uid, text.slice(0, 300));
+    return json({ ok: true });
+  }
+
+  if (p === '/reports') {
+    if (!me.owner) return json({ error: 'owner only' }, 403);
+    if (M === 'GET') {
+      const reports = ((await env.DB.prepare('SELECT id, email, kind, text, ctx, at FROM reports ORDER BY id DESC LIMIT 100').all()).results || [])
+        .map(r => { let ctx = {}; try { ctx = JSON.parse(r.ctx); } catch {} return { ...r, ctx }; });
+      return json({ reports, usage: await usage(env) });
+    }
+    if (M === 'DELETE') {
+      const id = Number(url.searchParams.get('id'));
+      if (id) await env.DB.prepare('DELETE FROM reports WHERE id = ?1').bind(id).run();
+      else await env.DB.prepare('DELETE FROM reports').run();
+      return json({ ok: true });
+    }
+    return json({ error: 'method not allowed' }, 405);
+  }
+
+  if (p === '/codes') {
+    if (!me.owner) return json({ error: 'owner only' }, 403);
+    if (M === 'GET') {
+      const codes = (await env.DB.prepare('SELECT code, label, max, used, made, off FROM codes ORDER BY made DESC').all()).results || [];
+      return json({ codes, usage: await usage(env) });
+    }
+    if (M === 'POST') {
+      const { j, err } = await body(request, 4096); if (err) return err;
+      const max = Math.max(1, Math.min(200, Math.round(Number(j.max) || 25)));
+      const label = cleanName(j.label) || 'Invite code';
+      const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O or 1/I
+      const pick = () => [...crypto.getRandomValues(new Uint8Array(4))].map(b => A[b % A.length]).join('');
+      const code = pick() + '-' + pick();
+      await env.DB.prepare('INSERT INTO codes (code, label, max, used, made, off) VALUES (?1, ?2, ?3, 0, ?4, 0)').bind(code, label, max, Date.now()).run();
+      return json({ ok: true, code, label, max });
+    }
+    if (M === 'PATCH') {
+      const { j, err } = await body(request, 4096); if (err) return err;
+      const code = cleanCode(j.code);
+      if (!code) return json({ error: 'no code' }, 400);
+      const r = await env.DB.prepare('UPDATE codes SET off = ?2 WHERE code = ?1').bind(code, j.off ? 1 : 0).run();
+      if (!r.meta || !r.meta.changes) return json({ error: 'no such code' }, 404);
+      return json({ ok: true });
+    }
+    return json({ error: 'method not allowed' }, 405);
+  }
+
   return json({ error: 'not found' }, 404);
+}
+
+async function usage(env) {
+  const a = await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first();
+  const b = await env.DB.prepare('SELECT COALESCE(SUM(size), 0) AS s FROM photos').first();
+  return { accounts: a ? a.n : 0, max_accounts: maxAccounts(env), photo_mb: Math.round((b ? b.s : 0) / 1048576), photo_mb_cap: photoCapMb(env) };
 }
 
 /* ---------------- sign-in ---------------- */
@@ -206,13 +287,27 @@ async function signIn(request, env) {
   if (!u) {
     const owner = isOwner(env, email);
     const inv = owner ? null : await env.DB.prepare('SELECT email FROM invites WHERE email = ?1').bind(email).first();
-    if (!owner && !inv) return json({ error: 'not invited', email }, 403);
+    let code = null;
+    if (!owner && !inv) {
+      const c = cleanCode(j.code);
+      if (!c) return json({ error: 'not invited', email }, 403);
+      if (!(await limit(env, 'code:' + ip, 15, 3600))) return json({ error: 'too many tries, try again later' }, 429);
+      code = await env.DB.prepare('SELECT code, max, used, off FROM codes WHERE code = ?1').bind(c).first();
+      if (!code || code.off) return json({ error: 'bad code', email }, 403);
+      if (code.used >= code.max) return json({ error: 'code used up', email }, 403);
+    }
+    if (!owner) {
+      const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first();
+      if (n && n.n >= maxAccounts(env)) return json({ error: 'full' }, 503);
+    }
     const uid = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
     const name = cleanName(pay.given_name || pay.name) || email.split('@')[0];
-    await env.DB.batch([
-      env.DB.prepare('INSERT INTO users (uid, sub, email, name, made, seen) VALUES (?1, ?2, ?3, ?4, ?5, ?5)').bind(uid, String(pay.sub), email, name, now),
-      env.DB.prepare('UPDATE invites SET used = ?2 WHERE email = ?1').bind(email, now)
-    ]);
+    const steps = [env.DB.prepare('INSERT INTO users (uid, sub, email, name, made, seen) VALUES (?1, ?2, ?3, ?4, ?5, ?5)').bind(uid, String(pay.sub), email, name, now)];
+    if (inv) steps.push(env.DB.prepare('UPDATE invites SET used = ?2 WHERE email = ?1').bind(email, now));
+    if (code) steps.push(
+      env.DB.prepare('UPDATE codes SET used = used + 1 WHERE code = ?1').bind(code.code),
+      env.DB.prepare('INSERT OR REPLACE INTO joins (uid, code, at) VALUES (?1, ?2, ?3)').bind(uid, code.code, now));
+    await env.DB.batch(steps);
     u = { uid, email, name };
   } else {
     // An invite taken back after sign-up doesn't lock someone out of their own closet; deleting their account does.
@@ -348,8 +443,10 @@ async function putPhoto(request, env, me, path) {
   const bytes = fromB64(j.content);
   if (!bytes || bytes.length > PHOTO_MAX) return json({ error: 'photo is too large' }, 413);
   if (!magicOk(path, bytes)) return json({ error: 'photo bytes do not match its name (.jpg, .png or .webp)' }, 400);
-  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM photos WHERE uid = ?1').bind(me.uid).first();
-  if (n && n.n >= PHOTOS_PER_USER) return json({ error: 'photo limit reached' }, 507);
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS s FROM photos WHERE uid = ?1').bind(me.uid).first();
+  if (n && (n.n >= PHOTOS_PER_USER || n.s + bytes.length > USER_PHOTO_MB * 1048576)) return json({ error: "You've reached the photo limit for your account" }, 507);
+  const all = await env.DB.prepare('SELECT COALESCE(SUM(size), 0) AS s FROM photos').first();
+  if (all && all.s + bytes.length > photoCapMb(env) * 1048576) { console.error('rail-api photo storage full'); return json({ error: 'The Rail is out of photo space for now. Your piece is saved without the photo' }, 507); }
   try { await env.DB.prepare('INSERT INTO photos (uid, path, bytes, size, at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(me.uid, path, bytes, bytes.length, Date.now()).run(); }
   catch { return json({ error: 'already uploaded' }, 422); }
   return json({ sha: await shaOf(bytes) });
