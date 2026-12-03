@@ -69,6 +69,8 @@ img{display:block;max-width:100%}
 .sync.off{color:var(--amber)}
 .sync.off::before{background:var(--amber)}
 .mast .big{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.mast h1[style*="--fit"]{font-size:min(clamp(64px,19vw,104px),var(--fit))}
+.mast .big .n.zero{color:var(--muted)}
 .mast .big .n{font-family:var(--display);font-weight:800;font-size:clamp(64px,19vw,104px);line-height:.72;color:var(--pop);font-variant-numeric:tabular-nums}
 .wx{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 .wx span{font-size:13px;font-weight:600;padding:6px 11px;border-radius:99px;background:var(--raised);color:var(--text)}
@@ -392,6 +394,10 @@ label.f textarea{min-height:60px;resize:vertical}
 .inv .t{flex:1;min-width:0;display:grid}
 .inv .t b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inv .t span{color:var(--muted);font-size:13px}
+.a2hs{margin-top:14px;padding:14px 16px;border-radius:20px;background:var(--raised);display:grid;gap:8px}
+.a2hs b{display:block;font-size:15.5px}
+.a2hs span{color:var(--muted);font-size:14.5px}
+.a2hs .actions{margin-top:2px}
 .fine{font-size:13.5px!important}
 .fine a,.settings p a{color:inherit}
 .inv .t .rep{color:var(--text);font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
@@ -928,7 +934,7 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <script src="cutout.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.03-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.03-b";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"]];
 const TYPES = {tee:"top",collared:"top",crewneck:"top",hoodie:"top",knit:"top",outerwear:"layer",
   trousers:"bottom",joggers:"bottom",shorts:"bottom",shoes:"shoes",socks:"socks",cap:"cap"};
@@ -1419,9 +1425,12 @@ function goLook(i) {
   document.querySelectorAll(".dots button").forEach((b, k) => b.setAttribute("aria-current", String(k === i)));
 }
 
+// Screen titles are huge; a long one ("september", "wednesday") must shrink to fit a small phone, never break mid-word.
+// side = px taken by a count beside the title. .47em is a safe average width (measured .445) for Darker Grotesque 800 lowercase.
+const fitTitle = (t, side = 0) => `--fit:calc((100vw - 32px - ${side}px) / ${(String(t).length * .47).toFixed(2)})`;
 function mast(kicker, title, {sub = "", count = null} = {}) {   // kicker kept in the signature; the title carries the screen now
   return `<header class="mast"><div class="row"><div class="right"><span id="sync" class="sync"></span>${GEAR}</div></div>
-    <div class="big"><h1>${esc(title)}</h1>${count != null ? `<span class="n">${count}</span>` : ""}</div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}</header>`;
+    <div class="big"><h1 style="${fitTitle(title, count != null ? 76 : 0)}">${esc(title)}</h1>${count != null ? `<span class="n${count ? "" : " zero"}">${count}</span>` : ""}</div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}</header>`;
 }
 function wxChips(sub) {   // "Provo: 50°F high / 32°F low · sunny · Chem 11" → PROVO 50° / 32° · SUNNY · CHEM 11
   if (!sub) return "";
@@ -1431,16 +1440,32 @@ function wxChips(sub) {   // "Provo: 50°F high / 32°F low · sunny · Chem 11"
   return `<div class="wx">${parts.map(p => `<span>${esc(p)}</span>`).join("")}</div>`;
 }
 
+/* New people open the invite link in a browser tab; the app works much better from the home screen (full screen, offline,
+   camera prompt remembered). Shown to signed-in non-owners until they install it or hide it. */
+let installEvt = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; if (tab === "today") render(); });
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+function installHint() {
+  if (standalone() || !isAccount() || !cfg.me || cfg.me.owner) return "";
+  try { if (localStorage.getItem("rail.a2hs")) return ""; } catch {}
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  if (!ios && !installEvt) return "";
+  return `<div class="a2hs"><div><b>Put The Rail on your home screen</b><span>${ios
+    ? "In Safari, tap the Share button, then Add to Home Screen. Open it from there and sign in once more."
+    : "It opens full screen, like a regular app."}</span></div>
+    <div class="actions">${ios ? "" : `<button class="btn small primary" data-act="install">Install</button>`}<button class="btn small ghost" data-act="a2hs-hide">Not now</button></div></div>`;
+}
 function viewToday() {
   const d = new Date(), plan = todayPlan(), worn = wornOn(todayStr());
   const day = d.toLocaleDateString("en-US", {weekday:"long"}), date = d.toLocaleDateString("en-US", {month:"long", day:"numeric"});
   const hn = hamperCount();
   let out = `<header class="mast"><div class="row"><div class="right"><span id="sync" class="sync"></span>${GEAR}</div></div>
-    <h1>${esc(day)}</h1><p class="sub">${esc(date)}</p>${plan ? wxChips(plan.subtitle) : ""}</header>`;
+    <h1 style="${fitTitle(day)}">${esc(day)}</h1><p class="sub">${esc(date)}</p>${plan ? wxChips(plan.subtitle) : ""}</header>`;
   out += `<div class="hamper"><span class="grow"><span class="dotp${hn ? "" : " ok"}" aria-hidden="true"></span>${hn ? `<span><b>${hn}</b> in the hamper</span>` : "Hamper's empty"}</span>
     ${hn ? `<button class="btn small ghost" data-tab="hamper">Open</button><button class="btn small" data-act="laundry">Did laundry</button>` : ""}</div>`;
   if (worn.length) out += `<p class="worn-badge" style="margin-top:12px">${ICON.check} Logged today: ${worn.map(w => esc(w.name)).join(", ")}</p>`;
   if (!S.log) return out + `<div class="empty"><h3>Loading your closet</h3>Pulling your closet down.</div>`;
+  out += installHint();
   if (inSetup() && !plan) return out + setupHtml();
   if (!items().length) return out + `<div class="empty"><h3>Your closet is empty</h3>Add a few pieces: a couple of tops, a pair of pants, shoes. Fits show up here once there's enough to mix.
       <div class="actions"><button class="btn primary" data-act="add-item">Add a piece</button></div></div>`;
@@ -1462,6 +1487,7 @@ function viewToday() {
   return out;
 }
 
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 let closetFilter = "all";
 function colourGroups(list) {
   const m = new Map();
@@ -1476,12 +1502,12 @@ function viewCloset() {
   const named = groups.slice(0, 3).map(g => g.name);
   const chips = [["all", `All ${all.length}`], ...SLOTS, ["hamper", `Hamper ${hl.length}`]];
   return mast("Your", "Closet", {count: null}) +
-    `<p class="sub" style="color:var(--muted);margin-top:14px">${all.filter(i => !i.avoid).length} pieces in rotation, ${hl.length} in the hamper</p>
-    <div class="cbar${byC ? " sel" : ""}" role="group" aria-label="Filter by colour">${groups.map(g => `<button data-filter="${g.hex}" aria-pressed="${closetFilter === g.hex}"
+    `<p class="sub" style="color:var(--muted);margin-top:14px">${plural(all.filter(i => !i.avoid).length, "piece")} in rotation, ${hl.length} in the hamper</p>
+    ${!all.length ? "" : `<div class="cbar${byC ? " sel" : ""}" role="group" aria-label="Filter by colour">${groups.map(g => `<button data-filter="${g.hex}" aria-pressed="${closetFilter === g.hex}"
       aria-label="${esc(g.name)}: ${g.n}" title="${esc(g.name)}: ${g.n}" style="flex:${g.n};background:${g.hex}${lum(g.hex) > .75 ? ";box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)" : ""}"></button>`).join("")}</div>
-    <div class="cbar-k"><span class="k">${byC ? `Showing ${esc(colourOf(list[0]?.colour).name)}` : `Mostly ${esc(named.slice(0, -1).join(", "))}${named.length > 1 ? " + " : ""}${esc(named[named.length - 1] || "")}`}</span><span class="k">${groups.length} colours</span></div>
+    <div class="cbar-k"><span class="k">${byC ? `Showing ${esc(colourOf(list[0]?.colour).name)}` : `Mostly ${esc(named.slice(0, -1).join(", "))}${named.length > 1 ? " + " : ""}${esc(named[named.length - 1] || "")}`}</span><span class="k">${plural(groups.length, "colour")}</span></div>`}
     <div class="filters" role="group" aria-label="Filter">${chips.map(([k, l]) => `<button class="chip" aria-pressed="${closetFilter === k}" data-filter="${k}">${esc(l)}</button>`).join("")}</div>
-    <div class="grid">${list.map(i => pieceHtml(i.code, {extra:`<button class="hit" data-act="item" data-code="${i.code}" aria-label="${esc(i.name)}"></button>`})).join("") || `<p class="mini-list">Nothing here.</p>`}</div>
+    <div class="grid">${list.map(i => pieceHtml(i.code, {extra:`<button class="hit" data-act="item" data-code="${i.code}" aria-label="${esc(i.name)}"></button>`})).join("") || `<p class="mini-list" style="grid-column:1/-1">${all.length ? "Nothing here." : "Your closet is empty. Tap Add a piece to photograph your first one."}</p>`}</div>
     <button class="fab" data-act="add-item" aria-label="Add a piece">${ICON.plus}</button>`;
 }
 
@@ -1517,7 +1543,7 @@ function viewHamper() {
     ${alert ? `<div class="alert">${ICON.clock}<div><b>${esc(alert[0])}</b><span>${esc(alert[1])}</span></div></div>` : ""}
     <div class="loads">${loads}</div>
     ${hn ? `<div class="actions"><button class="btn primary big" data-act="laundry" data-label="Did all the laundry">Did all the laundry</button></div>` : ""}
-    <p class="k foot">${clean} clean${since != null ? `, last full wash ${since === 0 ? "today" : since === 1 ? "yesterday" : since + " days ago"}` : ""}</p>`;
+    ${!all.length ? "" : `<p class="k foot">${clean} clean${since != null ? `, last full wash ${since === 0 ? "today" : since === 1 ? "yesterday" : since + " days ago"}` : ""}</p>`}`;
 }
 
 /* ---------------- diary ---------------- */
@@ -1548,7 +1574,7 @@ function viewWorn() {
   const monthName = base.toLocaleDateString("en-US", {month:"long"});
   const seen = new Set();
   let out = `<header class="mast"><div class="row"><div class="right"><span id="sync" class="sync"></span>${GEAR}</div></div>
-    <div class="big"><h1>${esc(monthName)}</h1><div style="text-align:right;padding-bottom:4px"><span class="n" style="font-size:56px;color:var(--text)">${inMonth.length}</span><p class="k">fits logged</p></div></div><p class="sub">${y}</p></header>
+    <div class="big"><h1 style="${fitTitle(monthName, 92)}">${esc(monthName)}</h1><div style="text-align:right;padding-bottom:4px"><span class="n" style="font-size:56px;color:var(--text)">${inMonth.length}</span><p class="k">fits logged</p></div></div><p class="sub">${y}</p></header>
     <div class="actions" style="justify-content:space-between"><button class="btn small" data-act="log-own">${ICON.plus} Log a fit</button>
       <div class="cal-nav"><button data-act="month" data-m="1" aria-label="Previous month" ${ym <= earliest ? "disabled" : ""}>${ICON.prev}</button><button data-act="month" data-m="-1" aria-label="Next month" ${diaryOff ? "" : "disabled"}>${ICON.next}</button></div></div>
     <div class="cal">${cells}</div>`;
@@ -2032,7 +2058,7 @@ function openCamera(type, file) {
     document.body.appendChild(el); document.documentElement.style.overflow = "hidden";
     const $c = q => el.querySelector(q), video = $c("video"), canvas = $c("canvas"), stage = $c(".cam-stage"), badge = $c(".cam-badge"), hint = $c(".cam-hint"), bot = $c(".cam-bot");
     const live = () => {
-      stage.classList.remove("review"); canvas.hidden = true; video.hidden = !st.stream; badge.hidden = true; hint.textContent = st.stream ? CAM_HINT : "No camera here. Choose a photo from your library instead.";
+      stage.classList.remove("review"); canvas.hidden = true; video.hidden = !st.stream; badge.hidden = true; hint.textContent = st.stream ? CAM_HINT : st.camDenied ? "Camera access is off for this site. Allow it in your browser's settings, or choose a photo from your library." : "No camera here. Choose a photo from your library instead.";
       $c(".ov").hidden = false;
       bot.innerHTML = `<button class="side" data-c="lib">Photos</button><button class="cam-shut" data-c="shoot" aria-label="Take photo"${st.stream ? "" : " disabled"}></button><span></span>`;
     };
@@ -2109,7 +2135,7 @@ function openCamera(type, file) {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error("no camera");
         st.stream = st.stream || await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: "environment"}, width: {ideal: 1920}, height: {ideal: 1920}}});
         video.srcObject = st.stream; await video.play().catch(() => {});
-      } catch { st.stream = null; }
+      } catch (e) { st.stream = null; st.camDenied = e && (e.name === "NotAllowedError" || e.name === "SecurityError"); }
       live();
     }
     if (file) { live(); fromFile(file).catch(() => { toast("Couldn't open that photo."); close(null); }); } else startCam();
@@ -2323,6 +2349,8 @@ document.addEventListener("click", async e => {
     } catch { a.disabled = false; toast("No connection. Try again when you're online."); }
     return;
   }
+  if (act === "install") { if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); installEvt = null; if (r?.outcome === "accepted") { try { localStorage.setItem("rail.a2hs", "1"); } catch {} } render(); } return; }
+  if (act === "a2hs-hide") { try { localStorage.setItem("rail.a2hs", "1"); } catch {} render(); return; }
   if (act === "send-report") {
     const t = $("#rep-text"), text = t.value.trim();
     if (!text) return t.focus();
