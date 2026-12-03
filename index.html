@@ -10,6 +10,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Rail">
 <title>The Rail</title>
+<script>/* The suite apps bar is the owner's alone. Decide before first paint so testers never see it flash. */
+try { var c = JSON.parse(localStorage.getItem("rail.cfg") || "{}"); if ((c.mode !== "account" && c.token) || (c.me && c.me.owner)) document.documentElement.classList.add("rail-owner"); } catch (e) {}</script>
 <link rel="manifest" href="manifest.webmanifest?v=1">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/rail-32.png?v=1">
@@ -394,6 +396,8 @@ label.f textarea{min-height:60px;resize:vertical}
 .fine a,.settings p a{color:inherit}
 .inv .t .rep{color:var(--text);font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
 .inv-add input[type=number]{padding:0 10px}
+html:not(.rail-owner) .sx-bar{display:none}
+html:not(.rail-owner) body{padding-top:var(--safe-t)}
 .btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
@@ -924,7 +928,7 @@ label.f textarea{min-height:60px;resize:vertical}
 <script src="cutout.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.02-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.03-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"]];
 const TYPES = {tee:"top",collared:"top",crewneck:"top",hoodie:"top",knit:"top",outerwear:"layer",
   trousers:"bottom",joggers:"bottom",shorts:"bottom",shoes:"shoes",socks:"socks",cap:"cap"};
@@ -1382,6 +1386,7 @@ let lookIdx = 0;
 function render() {
   if (!configured() && tab !== "settings") tab = "settings";
   if (tab !== "settings") lastTab = tab;
+  document.documentElement.classList.toggle("rail-owner", !!((!isAccount() && cfg.token) || cfg.me?.owner));
   document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
   const bd = $("#hbdg"); if (bd) bd.textContent = S.log ? (hamperCount() || "") : "";
   const v = $("#view");

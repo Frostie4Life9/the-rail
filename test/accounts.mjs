@@ -182,11 +182,14 @@ await O.page.screenshot({ path: path.join(outDir, "9-owner-codes.png"), fullPage
 const S = await phone("stranger@example.com", "s1", "Sam", null, "?code=" + code);
 await S.page.waitForSelector("#fake-google");
 check(await S.page.inputValue("#inv-code") === code, "invite link fills in the code");
+check(!(await S.page.isVisible(".sx-bar")), "a stranger doesn't see the owner's apps bar");
+check(await O.page.isVisible(".sx-bar"), "the owner still sees the apps bar");
 check(!S.page.url().includes("code="), "address bar tidied");
 await S.page.screenshot({ path: path.join(outDir, "9-stranger-signin.png"), fullPage: true });
 await S.page.click("#fake-google");
 await S.page.waitForSelector(".setup >> text=Add your first piece");
 check(true, "stranger with a code signs up and lands on setup");
+check(!(await S.page.isVisible(".sx-bar")), "...and still doesn't after signing in");
 await S.page.click(".gear, [data-tab=settings]").catch(() => {});
 await S.page.waitForSelector("#rep-text");
 await S.ctx.route("https://geocoding-api.open-meteo.com/**", r => r.fulfill({ contentType: "application/json", body: JSON.stringify({ results: [{ name: "Boise", admin1: "Idaho", latitude: 43.6150, longitude: -116.2023 }] }) }));
