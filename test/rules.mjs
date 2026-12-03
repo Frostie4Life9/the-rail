@@ -88,7 +88,7 @@ check(!E.check(data, { weather: wx, occasion: occ, rules: { cap: "optional" } },
 
 /* ---------- app */
 await page.route("https://api.open-meteo.com/**", r => r.abort());
-await page.goto(base);
+await page.goto(base + "#owner");   // the GitHub-token form only shows to the owner
 await page.click("details.gh summary"); await page.fill("#s-token", "test-token"); await page.click("[data-act=save-cfg]");
 await page.waitForSelector(".fit");
 await page.click(".gear >> nth=0"); await page.waitForSelector("text=Your fit rules");

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Rail privacy</title>
+<meta name="description" content="What The Rail stores, where it lives, and how to delete it.">
+<link rel="icon" href="icons/rail-32.png">
+<style>
+:root{--bg:#E4E1E8;--text:#1d1a24;--muted:#5d5868;--line:#cfcad6;--accent:#3A2A63}
+@media (prefers-color-scheme: dark){:root{--bg:#141218;--text:#ece9f2;--muted:#a49fae;--line:#2c2933;--accent:#B9A6F2}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:680px;margin:0 auto;padding:28px 16px 64px}
+h1{font-size:34px;line-height:1.1;margin:8px 0 4px;letter-spacing:-.01em}
+h2{font-size:19px;margin:30px 0 6px}
+p,li{color:var(--text)}
+.sub{color:var(--muted);margin:0 0 8px}
+ul{padding-left:20px}
+li{margin:4px 0}
+a{color:var(--accent)}
+.back{display:inline-block;margin-bottom:8px;font-weight:600;text-decoration:none}
+footer{margin-top:40px;border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="./">← Back to The Rail</a>
+<h1>Privacy</h1>
+<p class="sub">Last updated December 2, 2026. The Rail is a small app in early testing, run by one person. This page says plainly what it keeps and how you can delete it.</p>
+
+<h2>What The Rail stores</h2>
+<ul>
+<li><b>From Google, when you sign in:</b> your first name, your email address, and Google's account ID for you. Nothing else from your Google account, and The Rail never sees your Google password.</li>
+<li><b>What you add:</b> the pieces in your closet and their photos, the fits you log (and mirror pictures, if you add them), what's in your hamper, and your fit rules.</li>
+<li><b>Problem reports:</b> if you send one from Settings, or if the app hits an error, it saves the message along with your email, the app version, your phone type (for example "iOS Safari"), and how many pieces you have.</li>
+</ul>
+
+<h2>Where it lives</h2>
+<p>Your closet and photos are kept in a database on Cloudflare, the service that runs The Rail's server. Removing the background from a photo happens on your own phone; that photo isn't sent anywhere else to be processed. There are no ads, no analytics or tracking scripts, and nothing is sold or shared.</p>
+<p>If you set your town for the weather, it stays on your phone. Only the town name and its rough location are sent to Open-Meteo, a free weather service, to get the forecast.</p>
+<p>The page loads Google's sign-in button and fonts from Google, so Google can see that your phone visited the page, as with any site that uses Google sign-in.</p>
+
+<h2>Who can see it</h2>
+<p>Only you can see your closet in the app. Other people using The Rail can't see your closet, your photos or your email. The person who runs The Rail can see each account's name, email, photo count and when it last signed in, plus any problem reports. They have technical access to the database and will only look at your closet data if you ask them to help fix something.</p>
+
+<h2>Deleting it</h2>
+<ul>
+<li><b>Download your data</b> any time from Settings.</li>
+<li><b>Delete my account</b> in Settings removes your closet, fit log, hamper and photos right away, and your sign-in stops working.</li>
+<li>Cloudflare keeps a short rolling history of the database for recovery after a mistake, so deleted data can stay in that history for up to 30 days before it's gone for good.</li>
+</ul>
+
+<h2>Testing</h2>
+<p>The Rail is free and still being built. Features may change, and it could shut down. If that happens, you'll get notice in the app so you can download your data first. Please don't use it if you're under 13.</p>
+
+<h2>Questions</h2>
+<p>Use <b>Something wrong?</b> in Settings to send a question or ask for your data to be deleted.</p>
+
+<footer>The Rail</footer>
+</main>
+</body>
+</html>

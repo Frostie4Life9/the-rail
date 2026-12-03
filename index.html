@@ -390,6 +390,10 @@ label.f textarea{min-height:60px;resize:vertical}
 .inv .t{flex:1;min-width:0;display:grid}
 .inv .t b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inv .t span{color:var(--muted);font-size:13px}
+.fine{font-size:13.5px!important}
+.fine a,.settings p a{color:inherit}
+.inv .t .rep{color:var(--text);font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
+.inv-add input[type=number]{padding:0 10px}
 .btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
@@ -920,7 +924,7 @@ label.f textarea{min-height:60px;resize:vertical}
 <script src="cutout.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.11.28-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.02-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"]];
 const TYPES = {tee:"top",collared:"top",crewneck:"top",hoodie:"top",knit:"top",outerwear:"layer",
   trousers:"bottom",joggers:"bottom",shorts:"bottom",shoes:"shoes",socks:"socks",cap:"cap"};
@@ -942,6 +946,12 @@ const cfg = Object.assign({owner:"Frostie4Life9", repo:"the-rail-data", branch:"
 // "github" (the owner's original path: a fine-grained token on this device, straight to the private data repo).
 const RAIL_API = "https://rail-api.skyfro04.workers.dev";
 const GCID = "961476018828-tkjmdic1fnrtr7jtfmb7ta9alrupn8km.apps.googleusercontent.com";   // must match GOOGLE_CLIENT_ID in wrangler.jsonc
+// An invite link looks like …/the-rail/?code=ABCD-1234: keep the code for the sign-in form and tidy the address bar.
+try {
+  const qs = new URLSearchParams(location.search), c = (qs.get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (c.length === 8) { cfg.code = c.slice(0, 4) + "-" + c.slice(4); ls("rail.cfg", cfg); }
+  if (qs.has("code")) { qs.delete("code"); history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs : "") + location.hash); }
+} catch {}
 const isAccount = () => cfg.mode === "account";
 const isOwnerUser = () => !isAccount() || !!cfg.me?.owner;
 const configured = () => isAccount() ? !!cfg.session : !!(cfg.owner && cfg.repo && cfg.token);
@@ -1099,6 +1109,7 @@ function run(op, payload) {
   render(); flush();
 }
 
+let syncWarned = 0;
 async function flush() {
   if (syncing || !configured()) return;
   syncing = true; setSync();
@@ -1108,7 +1119,11 @@ async function flush() {
       // photos travel with the op that references them (`upload`, or `uploads` for a cut-out plus its original)
       for (const u of [q.payload.upload, ...(q.payload.uploads || [])].filter(u => u && !u.done)) {
         try { await Store().put(u.path, u.b64, null, `Photo ${u.path}`); }
-        catch (e) { if (e.status !== 422) throw e; }   // 422 = already uploaded on an earlier try
+        catch (e) {
+          if (e.status === 422) {}                                      // already uploaded on an earlier try
+          else if ([400, 413, 507].includes(e.status)) toast(e.message);  // refused for good (too big, out of space): keep the piece, skip the photo
+          else throw e;
+        }
         u.done = true; saveQueue();
       }
       delete q.payload.upload; delete q.payload.uploads; saveQueue();
@@ -1127,6 +1142,7 @@ async function flush() {
   } catch (e) {
     online = e.status !== 0 ? online : false;
     if (e.status === 401 || e.status === 403 || e.status === 404) toast(`Sync stopped: ${e.message}. Check Settings.`);
+    else if (e.status >= 400 && Date.now() - syncWarned > 60000) { syncWarned = Date.now(); toast(`Couldn't sync yet (${e.message}). Your changes are saved on this phone.`); }
     if (isAccount() && !cfg.session) tab = "settings";
   } finally { syncing = false; saveState(); setSync(); render(); }
 }
@@ -1365,6 +1381,7 @@ if (bobMotion && bobMotion.addEventListener) bobMotion.addEventListener("change"
 let lookIdx = 0;
 function render() {
   if (!configured() && tab !== "settings") tab = "settings";
+  if (tab !== "settings") lastTab = tab;
   document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
   const bd = $("#hbdg"); if (bd) bd.textContent = S.log ? (hamperCount() || "") : "";
   const v = $("#view");
@@ -1556,14 +1573,19 @@ function viewSettings() {
   if (me) {
     acct = `<h2 class="sect">Account</h2><p>Signed in as <b>${esc(me.name)}</b> (${esc(me.email)})${ownerOnToken ? ". Your closet still syncs through your GitHub token below." : ""}</p>
       <div class="actions">${ownerOnToken ? "" : `<button class="btn ghost" data-act="export">Download my data</button>`}<button class="btn ghost" data-act="signout">Sign out</button></div>
-      ${me.owner ? invitesHtml() : ""}
+      ${me.owner ? invitesHtml() + codesHtml() + reportsHtml() : ""}
       ${ownerOnToken ? "" : `<details class="zap"><summary>Delete my account</summary><p>This removes your closet, fit log, hamper and photos from The Rail for good. Download your data first if you want a copy.</p>
         <button class="btn" data-act="delete-acct">Delete everything</button></details>`}`;
   } else {
-    acct = `<h2 class="sect">Sign in</h2><p>The Rail is invite-only. Sign in with the Google account your invite was sent to.</p>
-      <div id="gsi-btn" class="gsi"></div><p id="acct-msg" class="err" hidden></p>`;
+    acct = `<h2 class="sect">Welcome to The Rail</h2><p>The Rail plans outfits from the clothes you actually own. You photograph your pieces, and each morning it suggests fits and keeps track of what's in the wash.</p>
+      <p>It's in early testing, so new accounts need an invite code. Already have an account? Leave the code blank.</p>
+      <label class="f">Invite code<input id="inv-code" value="${esc(cfg.code || "")}" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="ABCD-1234" maxlength="9"></label>
+      <div id="gsi-btn" class="gsi"></div><p id="acct-msg" class="err" hidden></p>
+      <p class="fine">Signing in shares your name and email from Google. See the <a href="privacy.html">privacy notice</a> for what The Rail stores and how to delete it.</p>`;
   }
-  const showGh = !isAccount() || !me;
+  // The GitHub-token path is the owner's alone; strangers never need to see it. It shows if this phone already has a
+  // token, or with #owner on the address.
+  const showGh = (!isAccount() || !me) && (!!cfg.token || configured() && !isAccount() || /owner/.test(location.hash));
   return mast("The Rail", "Settings") + `<div class="settings">${configured() && S.wardrobe ? rulesHtml() : ""}${acct}
     ${showGh ? `<details class="gh"${!isAccount() && configured() ? " open" : ""}><summary>Owner: connect with a GitHub token</summary>
     <p>The owner's closet, fit log and mirror pics live in a private GitHub repo. This phone needs a fine-grained token with <code>Contents: Read and write</code> on that repo only. It's stored on this device and sent only to GitHub.</p>
@@ -1573,7 +1595,8 @@ function viewSettings() {
     <div class="actions"><button class="btn primary" data-act="save-cfg">Save and connect</button>${configured() ? `<button class="btn ghost" data-act="resync">Sync now</button>` : ""}</div>
     <p id="cfg-msg" class="err" hidden></p></details>` : ""}
     ${S.synced && configured() ? `<p>Last synced ${new Date(S.synced).toLocaleString()}.${queue.length ? ` ${queue.length} change(s) waiting.` : ""}</p>` : ""}
-    <p class="ver">The Rail ${VERSION}. <a href="https://github.com/Frostie4Life9/the-rail/tree/v1-archive" style="color:inherit">old version (v1)</a></p></div>`;
+    ${me && isAccount() ? reportHtml() : ""}
+    <p class="ver">The Rail ${VERSION}. <a href="privacy.html" style="color:inherit">Privacy</a>. <a href="https://github.com/Frostie4Life9/the-rail/tree/v1-archive" style="color:inherit">old version (v1)</a></p></div>`;
 }
 function rulesHtml() {
   const r = myRules(), chip = (k, v, l) => `<button class="chip" aria-pressed="${r[k] === v}" data-act="rule" data-k="${k}" data-v="${v}">${l}</button>`;
@@ -1582,6 +1605,8 @@ function rulesHtml() {
     <p class="rl">Caps</p><div class="filters" role="group" aria-label="Caps">${chip("cap", "always", "Every fit")}${chip("cap", "optional", "When it helps")}${chip("cap", "never", "Never")}</div>
     <p class="rl">Lab days</p>${yn("labDays", "Yes, short sleeves under the coat", "No lab days")}
     <p class="rl">Church</p>${yn("church", "Show church fits", "Don't")}
+    <p class="rl">Weather</p><p>Fits follow the forecast for <b>${esc(cfg.place || "Provo, Utah")}</b>.</p>
+    <div class="inv-add"><input id="town" placeholder="Your town" autocomplete="address-level2" aria-label="Your town"><button class="btn ghost" data-act="set-town">Set</button></div>
     ${!S.wardrobe?.rules && !isOwnerUser() ? `<div class="actions"><button class="btn primary" data-act="rules-ok">These look right</button></div>` : ""}`;
 }
 let invites = null;   // owner only: {invites, users}, loaded when Settings opens
@@ -1596,9 +1621,56 @@ function invitesHtml() {
 }
 async function loadInvites() {
   if (!cfg.session || !cfg.me?.owner) return;
-  try { invites = await API.json("/invites"); } catch (e) { invites = {invites: [], users: []}; if (e.status !== 0) toast(e.message); }
+  const [i, c, r] = await Promise.allSettled([API.json("/invites"), API.json("/codes"), API.json("/reports")]);
+  invites = i.status === "fulfilled" ? i.value : {invites: [], users: []};
+  codes = c.status === "fulfilled" ? c.value : {codes: []};
+  reports = r.status === "fulfilled" ? r.value : {reports: []};
+  const bad = [i, c, r].find(x => x.status === "rejected" && x.reason?.status !== 0);
+  if (bad) toast(bad.reason.message);
   if (tab === "settings") render();
 }
+function reportHtml() {
+  return `<h2 class="sect">Something wrong?</h2><p>Tell me what happened and what you expected. The app version and your phone type are sent with it.</p>
+    <label class="f">What happened<textarea id="rep-text" maxlength="4000" placeholder="I tapped Suggest fits and…"></textarea></label>
+    <div class="actions"><button class="btn primary" data-act="send-report">Send</button></div>`;
+}
+let codes = null, reports = null;   // owner only
+function codesHtml() {
+  const list = codes?.codes, use = codes?.usage, ppl = invites?.users || [];
+  return `<h2 class="sect">Invite codes</h2><p>One code can sign up several people, so you can hand it to someone who passes it on. Turn a code off if it travels too far.</p>
+    <div class="inv-add"><input id="code-label" maxlength="40" placeholder="Who it's for" aria-label="Who the code is for"><input id="code-max" type="number" inputmode="numeric" min="1" max="200" value="25" aria-label="How many sign-ups" style="flex:0 0 76px"><button class="btn primary" data-act="make-code">Make</button></div>
+    ${!list ? `<p>Loading codes…</p>` : !list.length ? `<p>No codes yet.</p>` : `<ul class="inv">${list.map(c => `<li><span class="t"><b>${esc(c.code)}</b><span>${esc(c.label)}, ${c.used} of ${c.max} used${c.off ? ", off" : ""}</span></span>
+      ${c.off ? "" : `<button class="btn small ghost" data-act="share-code" data-code="${esc(c.code)}">Send link</button>`}<button class="btn small ghost" data-act="toggle-code" data-code="${esc(c.code)}" data-off="${c.off ? 0 : 1}">${c.off ? "Turn on" : "Turn off"}</button></li>`).join("")}</ul>`}
+    ${use ? `<p>${use.accounts} of ${use.max_accounts} accounts, ${use.photo_mb} of ${use.photo_mb_cap} MB of photo space used.</p>` : ""}
+    ${ppl.length > 1 ? `<details class="people"><summary>People (${ppl.length})</summary><ul class="inv">${ppl.map(u => `<li><span class="t"><b>${esc(u.name)}</b><span>${esc(u.email)}${u.code ? `, code ${esc(u.code)}` : ""}, ${u.photos} photos, last seen ${esc(new Date(u.seen).toLocaleDateString("en-US", {month: "short", day: "numeric"}))}</span></span></li>`).join("")}</ul></details>` : ""}`;
+}
+function reportsHtml() {
+  const list = reports?.reports;
+  if (!list || !list.length) return `<h2 class="sect">Problem reports</h2><p>${list ? "None yet." : "Loading…"}</p>`;
+  return `<details class="reports"${list.some(r => r.kind === "report") ? " open" : ""}><summary>Problem reports (${list.length})</summary><ul class="inv">${list.map(r => `<li><span class="t"><b>${r.kind === "error" ? "App error" : "Report"}, ${esc(r.email || "")}</b>
+      <span>${esc(new Date(r.at).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}))}${r.ctx?.v ? `, ${esc(r.ctx.v)}` : ""}${r.ctx?.tab ? `, ${esc(r.ctx.tab)}` : ""}${r.ctx?.dev ? `, ${esc(r.ctx.dev)}` : ""}</span>
+      <span class="rep">${esc(r.text)}</span></span><button class="btn small ghost" data-act="clear-report" data-id="${r.id}" aria-label="Clear">✕</button></li>`).join("")}</ul>
+    <div class="actions"><button class="btn ghost" data-act="clear-reports">Clear all</button></div></details>`;
+}
+function device() {
+  const u = navigator.userAgent;
+  const os = /iPhone|iPad/.test(u) ? "iOS" : /Android/.test(u) ? "Android" : /Mac/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : "other";
+  const br = /CriOS|Chrome/.test(u) ? "Chrome" : /FxiOS|Firefox/.test(u) ? "Firefox" : /Safari/.test(u) ? "Safari" : "browser";
+  return `${os} ${br}${matchMedia("(display-mode: standalone)").matches || navigator.standalone ? ", home screen" : ""}`;
+}
+const reportCtx = () => ({v: VERSION, tab: lastTab, dev: device(), items: items().length, queued: queue.length, w: innerWidth});
+let lastTab = "today", errorsSent = 0;
+const seenErrors = new Set();
+function reportError(msg) {   // app errors go to the owner's report list, a few per visit, never twice the same
+  if (!cfg.session || !isAccount() || errorsSent >= 5) return;
+  msg = String(msg || "").slice(0, 600);
+  if (!msg || seenErrors.has(msg) || /ResizeObserver|Script error\.?$/.test(msg)) return;
+  seenErrors.add(msg); errorsSent++;
+  API.json("/report", "POST", {kind: "error", text: msg, ctx: reportCtx()}).catch(() => {});
+}
+addEventListener("error", e => reportError(`${e.message}${e.filename ? ` at ${e.filename.split("/").pop()}:${e.lineno}` : ""}`));
+document.addEventListener("input", e => { if (e.target.id === "inv-code") { cfg.code = e.target.value.trim(); ls("rail.cfg", cfg); } });
+addEventListener("unhandledrejection", e => { const r = e.reason; if (r && r.status !== undefined) return; reportError(r && (r.stack || r.message) || String(r)); });
 function resetLocal() {   // a different person (or storage) on this phone: drop the old closet and its photo cache
   Object.assign(S, {wardrobe:null, log:null, laundry:null, shas:{}, synced:null}); saveState();
   queue = []; saveQueue(); imgCache.clear();
@@ -1619,7 +1691,10 @@ function mountGsi() {
 async function onGoogle(resp) {
   const m = $("#acct-msg"), say = t => { if (m) { m.hidden = false; m.textContent = t; } };
   try {
-    const j = await API.json("/auth/google", "POST", {credential: resp.credential});
+    const code = ($("#inv-code")?.value || "").trim();
+    cfg.code = code; ls("rail.cfg", cfg);
+    const j = await API.json("/auth/google", "POST", {credential: resp.credential, ...(code ? {code} : {})});
+    delete cfg.code; ls("rail.cfg", cfg);
     if (j.me.owner && j.me.storage === "account" && !isAccount() && cfg.token) {
       // Owner on the GitHub token: hand that token to the Worker so his repo comes through sign-in from now on.
       // Same repo, same data, so nothing local is reset. If it can't, sign in for invites only and keep syncing as before.
@@ -1640,7 +1715,10 @@ async function onGoogle(resp) {
     await pull(); online = true; tab = "today"; render(); toast(`Signed in as ${j.me.name}`); flush();
     if (j.me.owner) loadInvites();
   } catch (e) {
-    say(e.status === 403 ? "That Google account isn't on the invite list. Ask whoever invited you to add this email, or sign in with the one they used."
+    say(e.status === 403 && e.message === "bad code" ? "That invite code isn't right, or it's been turned off. Check it and try again."
+      : e.status === 403 && e.message === "code used up" ? "That invite code has been used up. Ask whoever gave it to you for a new one."
+      : e.status === 403 ? "No account for that Google sign-in yet. Type the invite code you were given above, then sign in again."
+      : e.status === 503 ? "The Rail is full for now. Try again in a few days."
       : e.status === 0 ? "No connection. Try again when you're online." : `Sign-in didn't work: ${e.message}`);
   }
 }
@@ -1801,7 +1879,7 @@ async function loadWx() {   // today's sheet first, then a free forecast (Open-M
     const u = `https://api.open-meteo.com/v1/forecast?latitude=${cfg.lat || 40.2338}&longitude=${cfg.lon || -111.6585}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,snowfall_sum,wind_speed_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=1`;
     const r = await fetch(u, {signal: AbortSignal.timeout(6000)}); if (!r.ok) throw 0;
     const d = (await r.json()).daily;
-    wxCache = {day: todayStr(), src: "forecast", wx: {hi: d.temperature_2m_max[0], lo: d.temperature_2m_min[0], rain: d.precipitation_probability_max[0] || 0, snow: (d.snowfall_sum[0] || 0) > .1, wind: d.wind_speed_10m_max[0] || 0}};
+    wxCache = {day: todayStr(), src: cfg.place ? `forecast for ${cfg.place}` : isOwnerUser() ? "forecast" : "Provo forecast, set your town in Settings", wx: {hi: d.temperature_2m_max[0], lo: d.temperature_2m_min[0], rain: d.precipitation_probability_max[0] || 0, snow: (d.snowfall_sum[0] || 0) > .1, wind: d.wind_speed_10m_max[0] || 0}};
     return wxCache;
   } catch { return null; }
 }
@@ -2226,6 +2304,47 @@ document.addEventListener("click", async e => {
     const text = `You're invited to The Rail, my outfit app. Open ${link} on your phone, tap the gear, and sign in with Google (${a.dataset.email}). Add it to your home screen from the share menu.`;
     try { if (navigator.share) { await navigator.share({title: "The Rail", text}); return; } } catch { return; }
     try { await navigator.clipboard.writeText(text); toast("Invite copied"); } catch { toast(link); }
+    return;
+  }
+  if (act === "set-town") {   // Open-Meteo's free place search; the town stays on this phone
+    const q = $("#town").value.trim(); if (!q) return $("#town").focus();
+    a.disabled = true;
+    try {
+      const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=${encodeURIComponent(q.split(",")[0])}`, {signal: AbortSignal.timeout(6000)});
+      const g = r.ok && (await r.json()).results?.[0];
+      if (!g) { a.disabled = false; return toast(`Couldn't find ${q}. Try just the town name.`); }
+      Object.assign(cfg, {lat: +g.latitude.toFixed(2), lon: +g.longitude.toFixed(2), place: [g.name, g.admin1 || g.country].filter(Boolean).join(", ")});
+      ls("rail.cfg", cfg); wxCache = null; render(); toast(`Weather now for ${cfg.place}`);
+    } catch { a.disabled = false; toast("No connection. Try again when you're online."); }
+    return;
+  }
+  if (act === "send-report") {
+    const t = $("#rep-text"), text = t.value.trim();
+    if (!text) return t.focus();
+    a.disabled = true;
+    try { await API.json("/report", "POST", {kind: "report", text, ctx: reportCtx()}); t.value = ""; toast("Sent. Thank you!"); }
+    catch (err) { toast(err.message); }
+    a.disabled = false; return;
+  }
+  if (act === "make-code") {
+    a.disabled = true;
+    try { const r = await API.json("/codes", "POST", {label: $("#code-label").value.trim(), max: Number($("#code-max").value) || 25}); await loadInvites(); toast(`Made ${r.code}`); }
+    catch (err) { a.disabled = false; toast(err.message); }
+    return;
+  }
+  if (act === "toggle-code") {
+    try { await API.json("/codes", "PATCH", {code: a.dataset.code, off: a.dataset.off === "1"}); await loadInvites(); } catch (err) { toast(err.message); }
+    return;
+  }
+  if (act === "share-code") {
+    const link = new URL("./", location.href).href + "?code=" + a.dataset.code;
+    const text = `Try The Rail, an outfit app that plans fits from the clothes you own. Open ${link} on your phone, tap Sign in with Google (the code ${a.dataset.code} fills in for you), then add it to your home screen from the share menu.`;
+    try { if (navigator.share) { await navigator.share({title: "The Rail", text}); return; } } catch { return; }
+    try { await navigator.clipboard.writeText(text); toast("Invite copied"); } catch { toast(link); }
+    return;
+  }
+  if (act === "clear-report" || act === "clear-reports") {
+    try { await API.json("/reports" + (a.dataset.id ? "?id=" + a.dataset.id : ""), "DELETE"); await loadInvites(); } catch (err) { toast(err.message); }
     return;
   }
   if (act === "resync") { await flush(); if (!queue.length) { await pull().catch(() => {}); render(); toast("Synced"); } return; }
