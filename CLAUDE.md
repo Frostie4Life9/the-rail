@@ -43,6 +43,10 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   (tests open `base + "#owner"`). Strangers never see it. Weather is Provo unless the person sets a town in Settings
   (Open-Meteo geocoding; `cfg.lat/lon/place`, on the phone only). `privacy.html` is the privacy notice; keep it true
   when what's stored changes.
+- The suite apps bar shows only to the owner (`html.rail-owner`, set in <head> before paint and kept in step by `render()`).
+  Testers on a phone browser (not installed) get a "Put The Rail on your home screen" card on Today until they hide it
+  (`rail.a2hs` in localStorage). Screen titles shrink to fit via `fitTitle()` instead of breaking mid-word.
+  `test/newcomer.mjs` walks a new tester's first look on a 360px iPhone and checks long titles.
 - Tests for accounts: `node test/worker.mjs` (Worker on a local D1) and `node test/accounts.mjs <out-dir>` (a friend's
   whole first visit in Playwright against the real Worker). Both need `miniflare@4`.
 - Adding a piece: `openCamera()` in index.html is an in-app viewfinder (getUserMedia) with a dashed outline per type
