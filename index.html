@@ -1629,7 +1629,7 @@ function viewSettings() {
     <p id="cfg-msg" class="err" hidden></p></details>` : ""}
     ${S.synced && configured() ? `<p>Last synced ${new Date(S.synced).toLocaleString()}.${queue.length ? ` ${queue.length} change(s) waiting.` : ""}</p>` : ""}
     ${me && isAccount() ? reportHtml() : ""}
-    <p class="ver">The Rail ${VERSION}. <a href="privacy.html" style="color:inherit">Privacy</a>. <a href="https://github.com/Frostie4Life9/the-rail/tree/v1-archive" style="color:inherit">old version (v1)</a></p></div>`;
+    <p class="ver">The Rail ${VERSION}. <a href="privacy.html" style="color:inherit">Privacy</a>.${(!isAccount() && cfg.token) || cfg.me?.owner ? ` <a href="https://github.com/Frostie4Life9/the-rail/tree/v1-archive" style="color:inherit">old version (v1)</a>` : ""}</p></div>`;
 }
 function rulesHtml() {
   const r = myRules(), chip = (k, v, l) => `<button class="chip" aria-pressed="${r[k] === v}" data-act="rule" data-k="${k}" data-v="${v}">${l}</button>`;
