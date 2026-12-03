@@ -403,6 +403,7 @@ label.f textarea{min-height:60px;resize:vertical}
 .inv .t .rep{color:var(--text);font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
 .inv-add input[type=number]{padding:0 10px}
 html:not(.rail-owner) .sx-bar{display:none}
+html.signed-out nav.tabs,html.signed-out .mast .gear{display:none}
 html:not(.rail-owner) body{padding-top:var(--safe-t)}
 .btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -934,7 +935,7 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <script src="cutout.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.03-b";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.03-c";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"]];
 const TYPES = {tee:"top",collared:"top",crewneck:"top",hoodie:"top",knit:"top",outerwear:"layer",
   trousers:"bottom",joggers:"bottom",shorts:"bottom",shoes:"shoes",socks:"socks",cap:"cap"};
@@ -1392,6 +1393,7 @@ let lookIdx = 0;
 function render() {
   if (!configured() && tab !== "settings") tab = "settings";
   if (tab !== "settings") lastTab = tab;
+  document.documentElement.classList.toggle("signed-out", !configured());   // nothing behind the tabs yet: hide them
   document.documentElement.classList.toggle("rail-owner", !!((!isAccount() && cfg.token) || cfg.me?.owner));
   document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
   const bd = $("#hbdg"); if (bd) bd.textContent = S.log ? (hamperCount() || "") : "";
@@ -1608,7 +1610,7 @@ function viewSettings() {
       ${ownerOnToken ? "" : `<details class="zap"><summary>Delete my account</summary><p>This removes your closet, fit log, hamper and photos from The Rail for good. Download your data first if you want a copy.</p>
         <button class="btn" data-act="delete-acct">Delete everything</button></details>`}`;
   } else {
-    acct = `<h2 class="sect">Welcome to The Rail</h2><p>The Rail plans outfits from the clothes you actually own. You photograph your pieces, and each morning it suggests fits and keeps track of what's in the wash.</p>
+    acct = `<h2 class="sect">${configured() ? "Sign in" : "Welcome"}</h2><p>The Rail plans outfits from the clothes you actually own. You photograph your pieces, and each morning it suggests fits and keeps track of what's in the wash.</p>
       <p>It's in early testing, so new accounts need an invite code. Already have an account? Leave the code blank.</p>
       <label class="f">Invite code<input id="inv-code" value="${esc(cfg.code || "")}" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="ABCD-1234" maxlength="9"></label>
       <div id="gsi-btn" class="gsi"></div><p id="acct-msg" class="err" hidden></p>
@@ -1617,7 +1619,7 @@ function viewSettings() {
   // The GitHub-token path is the owner's alone; strangers never need to see it. It shows if this phone already has a
   // token, or with #owner on the address.
   const showGh = (!isAccount() || !me) && (!!cfg.token || configured() && !isAccount() || /owner/.test(location.hash));
-  return mast("The Rail", "Settings") + `<div class="settings">${configured() && S.wardrobe ? rulesHtml() : ""}${acct}
+  return mast("The Rail", configured() ? "Settings" : "The Rail") + `<div class="settings">${configured() && S.wardrobe ? rulesHtml() : ""}${acct}
     ${showGh ? `<details class="gh"${!isAccount() && configured() ? " open" : ""}><summary>Owner: connect with a GitHub token</summary>
     <p>The owner's closet, fit log and mirror pics live in a private GitHub repo. This phone needs a fine-grained token with <code>Contents: Read and write</code> on that repo only. It's stored on this device and sent only to GitHub.</p>
     <label class="f">GitHub owner<input id="s-owner" value="${esc(cfg.owner)}" autocapitalize="off" autocorrect="off"></label>
