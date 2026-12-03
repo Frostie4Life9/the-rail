@@ -26,6 +26,7 @@ const check = (c, m) => { if (!c) { console.error("FAIL:", m); process.exitCode 
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (!fn()) { if (Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 100)); } return true; };
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 
+let failFiles = false;
 async function friend(tag) {
   const files = new Map(); let n = 0;
   const me = { name: "Jordan Lee", email: "jordan@example.com", owner: false, storage: "account" };
@@ -41,6 +42,7 @@ async function friend(tag) {
   await page.route("https://rail-api.skyfro04.workers.dev/**", async route => {
     const req = route.request(), u = new URL(req.url()), json = (s, b) => route.fulfill({ status: s, contentType: "application/json", body: JSON.stringify(b) });
     if (u.pathname === "/me") return json(200, { token: "sess", me });
+    if (u.pathname.startsWith("/files/") && failFiles) return json(503, { error: "server error" });
     if (u.pathname.startsWith("/files/")) {
       const p = decodeURIComponent(u.pathname.slice(7)), cur = files.get(p);
       if (req.method() === "GET") return cur ? json(200, { content: cur.b64, sha: cur.sha }) : json(404, { error: "Not found" });
@@ -71,12 +73,35 @@ await P.evaluate(() => addItemSheet()); await P.waitForTimeout(800); await F.sho
 await P.keyboard.press("Escape"); await P.waitForTimeout(400);
 await P.click("nav.tabs [data-tab=today]"); await P.waitForTimeout(400);
 await P.evaluate(() => suggestSheet()); await P.waitForTimeout(1200); await F.shot("7-suggest");
-await P.evaluate(() => { tab = "worn"; document.querySelectorAll(".sheet, .scrim").forEach(e => e.remove()); render(); }); await P.waitForTimeout(300);
+await P.evaluate(() => { closeSheet(); tab = "worn"; render(); }); await P.waitForTimeout(300);
 for (const m of ["september", "wednesday", "november"]) {
   const r = await P.evaluate(m => { const h = document.querySelector(".mast h1"); h.textContent = m; h.setAttribute("style", fitTitle(m, 92)); const b = h.getBoundingClientRect(); return {w: Math.round(b.width), h: Math.round(b.height), sw: h.scrollWidth, fs: getComputedStyle(h).fontSize}; }, m);
   check(r.h < 60 && r.sw <= r.w + 1, `${m} fits on one line (${r.fs})`);
 }
 await F.shot("8-diary-sept");
 
+// A tiny first closet (one of each) on a cold day: point at the missing jacket, and say when Show others has run out.
+await P.evaluate(() => { tab = "today"; render(); });
+for (const slot of ["top", "bottom", "shoes", "socks"]) await F.add(slot);
+await P.waitForTimeout(800);
+await P.evaluate(() => suggestSheet()); await P.waitForTimeout(800);
+await P.click('[data-s=wx][data-k=cold]'); await P.waitForTimeout(300);
+check(await P.isVisible("text=no clean jacket or coat"), "cold day with no jacket says what to add");
+await P.click('[data-s=again]'); await P.waitForTimeout(300);
+check(await P.isVisible("text=every fit your closet can make"), "Show others says when a small closet has run out of new fits");
+await F.shot("10-tiny-closet");
+await P.click('[data-s=close]').catch(() => {});
+
+// The server is down on a brand-new phone: say so and offer a retry, never sit on "Loading" forever.
+failFiles = true;
+const G = await friend("down");
+await G.page.waitForSelector("text=Couldn't load your closet");
+check(true, "first load with the server down explains itself");
+await G.shot("9-server-down");
+failFiles = false;
+await G.page.click("[data-act=resync]");
+await G.page.waitForSelector("text=Synced");
+check(await G.page.isVisible(".setup"), "Try again loads the closet once the server is back");
+check(!G.errors.length, "no page errors (server down) " + G.errors.join(" | "));
 check(!F.errors.length, "no page errors " + F.errors.join(" | "));
 await browser.close(); server.close();

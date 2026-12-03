@@ -111,7 +111,8 @@ img{display:block;max-width:100%}
 .setup li.now::before{border-color:var(--sage);color:var(--sage)}
 .setup li b{display:block;font-size:17px}
 .setup li p{color:var(--muted);font-size:14.5px;margin-top:4px}
-.setup li.later{opacity:.55}
+.setup li.later b{color:var(--muted)}
+.setup li.later::before{opacity:.55}
 .setup .slots{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .setup .slots span{font-size:13px;font-weight:600;line-height:1;padding:8px 11px;border-radius:999px;background:var(--raised);color:var(--muted)}
 .setup .slots span.ok{background:var(--sage);color:var(--sage-ink)}
@@ -935,7 +936,7 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <script src="cutout.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.03-c";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.03-d";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"]];
 const TYPES = {tee:"top",collared:"top",crewneck:"top",hoodie:"top",knit:"top",outerwear:"layer",
   trousers:"bottom",joggers:"bottom",shorts:"bottom",shoes:"shoes",socks:"socks",cap:"cap"};
@@ -1044,8 +1045,11 @@ const DEFAULTS = {
 };
 const KEY = {"wardrobe.json":"wardrobe","fit-log.json":"log","laundry.json":"laundry"};
 
+let pullErr = null;   // why the last pull failed, so a first load never sits on "Loading" forever
 async function pull() {
-  const got = await Promise.all(FILES.map(f => Store().getJson(f)));
+  let got;
+  try { got = await Promise.all(FILES.map(f => Store().getJson(f))); pullErr = null; }
+  catch (e) { pullErr = e; throw e; }
   FILES.forEach((f, i) => { S[KEY[f]] = got[i].data || DEFAULTS[f](); S.shas[f] = got[i].sha; });
   S.synced = nowIso(); saveState();
 }
@@ -1110,7 +1114,9 @@ function setupHtml() {
     </ol>
     <button class="skip" data-act="skip-setup">I know my way around, hide this</button></section>`;
 }
-const myOccasions = () => { const r = myRules(); return OCCASIONS.filter(o => (o[0] !== "lab" || r.labDays) && (o[0] !== "church" || r.church)); };
+// Testers aren't all students: their daytime chip reads "Day" (same engine kind as the owner's "Class").
+const myOccasions = () => { const r = myRules(); return OCCASIONS.filter(o => (o[0] !== "lab" || r.labDays) && (o[0] !== "church" || r.church))
+  .map(o => o[0] === "class" && !isOwnerUser() ? [o[0], "Day", o[2]] : o); };
 
 function run(op, payload) {
   const def = OPS[op], key = KEY[def.file];
@@ -1241,6 +1247,7 @@ function openSheet(html, onMount) {
   sh.innerHTML = `<div class="grab"></div>${html}`; sh.hidden = sc.hidden = false;
   requestAnimationFrame(() => { sh.classList.add("on"); sc.classList.add("on"); });
   sc.onclick = closeSheet; onMount && onMount(sh);
+  sh.setAttribute("aria-label", (sh.querySelector("h2")?.textContent || "Details").trim());   // screen readers name the sheet
   const f = sh.querySelector("button,input"); f && f.focus({preventScroll:true});
 }
 function closeSheet() {
@@ -1463,10 +1470,13 @@ function viewToday() {
   const hn = hamperCount();
   let out = `<header class="mast"><div class="row"><div class="right"><span id="sync" class="sync"></span>${GEAR}</div></div>
     <h1 style="${fitTitle(day)}">${esc(day)}</h1><p class="sub">${esc(date)}</p>${plan ? wxChips(plan.subtitle) : ""}</header>`;
-  out += `<div class="hamper"><span class="grow"><span class="dotp${hn ? "" : " ok"}" aria-hidden="true"></span>${hn ? `<span><b>${hn}</b> in the hamper</span>` : "Hamper's empty"}</span>
+  if (S.log) out += `<div class="hamper"><span class="grow"><span class="dotp${hn ? "" : " ok"}" aria-hidden="true"></span>${hn ? `<span><b>${hn}</b> in the hamper</span>` : "Hamper's empty"}</span>
     ${hn ? `<button class="btn small ghost" data-tab="hamper">Open</button><button class="btn small" data-act="laundry">Did laundry</button>` : ""}</div>`;
   if (worn.length) out += `<p class="worn-badge" style="margin-top:12px">${ICON.check} Logged today: ${worn.map(w => esc(w.name)).join(", ")}</p>`;
-  if (!S.log) return out + `<div class="empty"><h3>Loading your closet</h3>Pulling your closet down.</div>`;
+  if (!S.log) return out + (!pullErr ? `<div class="empty"><h3>Loading your closet</h3>Pulling your closet down.</div>`
+    : `<div class="empty"><h3>Couldn't load your closet</h3>${pullErr.status === 0 ? "You're offline. It loads as soon as you're connected."
+      : `The Rail's server didn't answer (${esc(pullErr.message)}). Your closet is safe. Try again in a minute.`}
+      <div class="actions"><button class="btn primary" data-act="resync">Try again</button></div></div>`);
   out += installHint();
   if (inSetup() && !plan) return out + setupHtml();
   if (!items().length) return out + `<div class="empty"><h3>Your closet is empty</h3>Add a few pieces: a couple of tops, a pair of pants, shoes. Fits show up here once there's enough to mix.
@@ -1745,7 +1755,9 @@ async function onGoogle(resp) {
     const switching = !isAccount() ? j.me.storage !== "github" : cfg.me?.email !== j.me.email;
     Object.assign(cfg, {mode: "account", session: j.token, me: j.me}); ls("rail.cfg", cfg);
     if (switching) resetLocal();
-    await pull(); online = true; tab = "today"; render(); toast(`Signed in as ${j.me.name}`); flush();
+    tab = "today";
+    try { await pull(); online = true; render(); toast(`Signed in as ${j.me.name}`); flush(); }
+    catch { render(); toast(`Signed in as ${j.me.name}, but your closet didn't load yet`); }
     if (j.me.owner) loadInvites();
   } catch (e) {
     say(e.status === 403 && e.message === "bad code" ? "That invite code isn't right, or it's been turned off. Check it and try again."
@@ -1933,6 +1945,11 @@ function suggestSheet() {
         {today: todayStr(), weather: w, occasion: {kind: st.kind, phase: occ[2]}, n: 3, salt: st.salt, exclude: st.shown, rules: engineRules(), weights: learnedWeights() || undefined});
       const miss = missingSlots();
       st.problems = miss.length ? ["Add " + miss.join(", ").replace(/, ([^,]*)$/, " and $1") + " to your closet first"] : r.problems; st.fits = miss.length ? [] : r.fits;
+      // a small closet runs out of new combos fast: say so instead of quietly showing the same fit again
+      const key = f => [...f].sort().join();
+      st.repeat = st.shown.length > 0 && st.fits.length > 0 && st.fits.every(f => st.shown.some(x => key(x) === key(f.items)));
+      // cold out and nothing to layer with: the engine can only offer what's there, so point at the gap
+      st.cold = w.hi < 55 && st.fits.length > 0 && !items().some(i => i.slot === "layer" && !i.avoid && !isDirty(i.code));
     };
     const paint = () => {
       const w = weather(), chip = (a, k, l, on) => `<button class="chip" aria-pressed="${on}" data-s="${a}" data-k="${k}">${l}</button>`;
@@ -1943,8 +1960,10 @@ function suggestSheet() {
         ${st.fits.map((f, i) => lookHtml({n: i + 1, total: st.fits.length, name: f.name, codes: bySlot(f.items), bob: false, noteLabel: "Why this works",
           note: (f.why.length ? f.why.map((x, j) => j ? x : x[0].toUpperCase() + x.slice(1)).join(". ") + "." : "") + (f.capOptional ? " Cap optional." : ""),
           acts: `<button class="btn primary big" data-s="wear" data-i="${i}">${ICON.check} Wearing this</button>`})).join("")}
+        ${st.repeat ? `<p class="lead">That's every fit your closet can make for this right now. Add a few more pieces for more variety.</p>` : ""}
+        ${st.cold ? `<p class="lead">It's cold out and there's no clean jacket or coat in your closet yet. Add one so fits can layer up.</p>` : ""}
         ${st.problems.length ? `<p class="lead">${esc(st.problems.join(". "))}.${missingSlots().length ? "" : " Do laundry or unhide something."}</p>` : w && !st.fits.length ? `<p class="lead">Nothing fits those rules right now.</p>` : ""}
-        <div class="sheet-actions"><button class="btn ghost" data-s="close">Close</button><button class="btn" data-s="again" ${st.fits.length ? "" : "disabled"}>Show others</button></div>`;
+        <div class="sheet-actions"><button class="btn ghost" data-s="close">Close</button><button class="btn" data-s="again" ${st.fits.length && !st.repeat ? "" : "disabled"}>Show others</button></div>`;
     };
     const redo = () => { const y = sh.scrollTop; compute(); paint(); sh.scrollTop = y; };
     redo();
@@ -1958,7 +1977,7 @@ function suggestSheet() {
       if (a === "rain") { const w = weather(); st.rain = !(w && w.rain >= 50); st.salt = 0; st.shown = []; return redo(); }
       if (a === "again") { st.shown = st.shown.concat(st.fits.map(f => f.items)).slice(-12); st.salt++; return redo(); }
       if (a === "wear") {
-        const f = st.fits[+b.dataset.i], occ = OCCASIONS.find(o => o[0] === st.kind);
+        const f = st.fits[+b.dataset.i], occ = myOccasions().find(o => o[0] === st.kind) || OCCASIONS.find(o => o[0] === st.kind);
         // the other fits on screen and the batches passed over teach the engine what you chose; `suggested` shows any swaps you make
         const passed = st.fits.filter(g => g !== f).map(g => g.items).concat(st.shown).slice(0, 8);
         sh.onclick = null; return wearSheet({date: todayStr(), name: f.name, when: occ[1], items: bySlot(f.items), weather: weather(), kind: st.kind, suggested: f.items, passed});
@@ -2191,6 +2210,16 @@ function addItemSheet() {
       <div class="sheet-actions"><button class="btn ghost" data-a="cancel">Cancel</button><button class="btn primary" data-a="save"${st.cutting ? " disabled" : ""}>Add to closet</button></div>`;
     ["a-name", "a-colour", "a-type"].forEach((id, i) => { if (keep[i] != null) $("#" + id, sh).value = keep[i]; });
   };
+  // While the cut-out runs (the first time that includes a 4.6 MB download), people type the name and colour. Update only
+  // the photo, the cut-out row and the save button in place, so the field they're typing in (and the phone keyboard) stays put.
+  const refresh = sh => {
+    const im = $(".photo-pick img", sh);
+    if (im) { im.src = showUrl(); im.classList.toggle("cut", !!(st.cut && st.useCut)); }
+    const bar = $(".cutbar", sh), row = cutRow();
+    if (bar) { if (row) bar.outerHTML = row; else bar.remove(); }
+    else if (row) { const pick = $(".photo-pick", sh); pick && pick.insertAdjacentHTML("beforeend", row); }
+    const save = $("[data-a=save]", sh); if (save) save.disabled = st.cutting;
+  };
   openSheet("", sh => {
     paint(sh);
     const take = async (file) => {
@@ -2200,18 +2229,18 @@ function addItemSheet() {
       Object.assign(st, {blob: r.blob, url: r.url, how: r.how, cut: null, useCut: true, cutting: true, pct: 0, cutWhy: ""}); paint(sh); $("#a-type", sh).value = type;
       const mine = st.blob;
       let last = 0;
-      const res = await cutBlob(r.blob, p => { st.pct = p; if (p - last > .05 || p === 1) { last = p; if (st.blob === mine) { const t = $("#a-type", sh).value; paint(sh); $("#a-type", sh).value = t; } } })
+      const res = await cutBlob(r.blob, p => { st.pct = p; if (p - last > .05 || p === 1) { last = p; if (st.blob === mine) refresh(sh); } })
         .catch(e => ({ok: false, why: navigator.onLine ? "the cut-out tool didn't load" : "offline"}));
       if (st.blob !== mine) return;             // retaken meanwhile
       st.cutting = false; st.cut = res.ok ? res : null; st.cutWhy = res.ok ? "" : res.why;
-      const t = $("#a-type", sh).value; paint(sh); $("#a-type", sh).value = t;
+      refresh(sh);
     };
     sh.onchange = async e => { if (e.target.id === "a-photo" && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ""; take(f); } };
     sh.onclick = async e => {
       const b = e.target.closest("[data-a]"); if (!b) return;
       if (b.dataset.a === "camera") return take(null);
       if (b.dataset.a === "cancel") return closeSheet();
-      if (b.dataset.a === "cut-on" || b.dataset.a === "cut-off") { const t = $("#a-type", sh).value; st.useCut = b.dataset.a === "cut-on"; paint(sh); $("#a-type", sh).value = t; return; }
+      if (b.dataset.a === "cut-on" || b.dataset.a === "cut-off") { st.useCut = b.dataset.a === "cut-on"; refresh(sh); return; }
       if (b.dataset.a !== "save" || st.cutting) return;
       const name = $("#a-name", sh).value.trim(), colour = $("#a-colour", sh).value.trim(), type = $("#a-type", sh).value;
       const err = $("#a-err", sh);
@@ -2382,7 +2411,7 @@ document.addEventListener("click", async e => {
     try { await API.json("/reports" + (a.dataset.id ? "?id=" + a.dataset.id : ""), "DELETE"); await loadInvites(); } catch (err) { toast(err.message); }
     return;
   }
-  if (act === "resync") { await flush(); if (!queue.length) { await pull().catch(() => {}); render(); toast("Synced"); } return; }
+  if (act === "resync") { await flush(); if (!queue.length) { try { await pull(); online = true; render(); toast("Synced"); } catch (e) { render(); toast(e.status === 0 ? "Still offline" : `Couldn't sync: ${e.message}`); } } return; }
   if (act === "save-cfg") {
     if (isAccount() && queue.length) return toast(`${queue.length} change(s) haven't synced yet. Get online first.`);
     if (isAccount()) { resetLocal(); Object.assign(cfg, {mode: "github", session: "", me: null}); }
@@ -2401,6 +2430,7 @@ document.addEventListener("click", async e => {
 });
 window.addEventListener("online", () => { online = true; flush(); });
 window.addEventListener("offline", () => { online = false; setSync(); });
+addEventListener("online", () => { if (configured() && !S.log && !queue.length) pull().then(() => { online = true; render(); }).catch(() => render()); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && configured()) { if (queue.length) flush(); else pull().then(render).catch(() => {}); } });
 
 /* ---------------- boot ---------------- */
