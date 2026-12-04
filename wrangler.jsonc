@@ -19,6 +19,8 @@
     "ALLOW_ORIGINS": "https://frostie4life9.github.io"
   },
   "keep_vars": true,
+  // Nightly backup to OWNER_REPO's backup-<weekday> branches: a little every 5 minutes, 1-7 AM in Utah (see backupStep).
+  "triggers": { "crons": ["*/5 8-13 * * *"] },
   // Without this block a Git deploy switches the Worker's logs off.
   "observability": {
     "enabled": true,

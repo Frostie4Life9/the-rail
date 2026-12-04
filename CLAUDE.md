@@ -37,6 +37,11 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
     invites. Google client = The Rail's own (Google Cloud project "The Rail", published, since Dec 4 2026); `GCID` in index.html
     must be the first ID in `GOOGLE_CLIENT_ID` (a comma list) in wrangler.jsonc. Playback's old client is second, for the switch-over. Workers Builds deploys the Worker when `worker/*` or `wrangler.jsonc`
     change on main. Secrets (`SECRET`, `GH_TOKEN`) live only in Cloudflare.
+    Nightly backup (since 2026.12.04-j): the Worker's cron (`*/5 8-13 * * *` UTC, 1-7 AM Utah) runs `backupStep()`: a few
+    new photos/file versions per run go up as git blobs to OWNER_REPO (remembered in `backup_blobs`, so each goes up once),
+    then one orphan commit per night on `backup-<weekday>` (7 restore points, no history; main untouched). Owner sees
+    "Last backup" in Settings → Invite codes. Restore: `node worker/restore.mjs <checkout> <out>` → SQL files for
+    `wrangler d1 execute rail --remote --file`. Test: `node test/backup.mjs` (backup + restore, byte-for-byte).
   - **GitHub token** (the owner's original path, under "Owner: connect with a GitHub token" in Settings): a fine-grained
     token on the device, straight to `the-rail-data` (wardrobe.json, fit-log.json, laundry.json, photos/, tools/rail.py).
 - The GitHub-token form in Settings only shows when the phone already has a token, or with `#owner` on the address

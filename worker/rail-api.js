@@ -68,6 +68,7 @@ const TOKEN_DAYS = 30;
 let ready = false, gKeys = null, gKeysAt = 0;
 
 export default {
+  async scheduled(event, env) { try { const r = await backupStep(env, new Date(event.scheduledTime || Date.now())); console.log('rail-api backup', JSON.stringify(r)); } catch (e) { console.error('rail-api backup', e && e.stack || e); } },
   async fetch(request, env) {
     const cors = corsHeaders(request, env);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
@@ -103,6 +104,7 @@ async function init(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, at INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, label TEXT NOT NULL, max INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL, off INTEGER NOT NULL DEFAULT 0)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS joins (uid TEXT PRIMARY KEY, code TEXT NOT NULL, at INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS backup_blobs (k TEXT PRIMARY KEY, sha TEXT NOT NULL, at INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, email TEXT, kind TEXT NOT NULL, text TEXT NOT NULL, ctx TEXT NOT NULL, at INTEGER NOT NULL)')
   ]);
   ready = true;
@@ -268,7 +270,89 @@ async function route(request, env) {
 async function usage(env) {
   const a = await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first();
   const b = await env.DB.prepare('SELECT COALESCE(SUM(size), 0) AS s FROM photos').first();
-  return { accounts: a ? a.n : 0, max_accounts: maxAccounts(env), photo_mb: Math.round((b ? b.s : 0) / 1048576), photo_mb_cap: photoCapMb(env) };
+  const k = await env.DB.prepare("SELECT v FROM kv WHERE k = 'backup_last'").first();
+  let backup = null; try { backup = k ? JSON.parse(k.v) : null; } catch {}
+  return { accounts: a ? a.n : 0, max_accounts: maxAccounts(env), photo_mb: Math.round((b ? b.s : 0) / 1048576), photo_mb_cap: photoCapMb(env), backup };
+}
+
+/* ---------------- nightly backup ----------------
+   A copy of everything testers keep here goes to the owner's private data repo (OWNER_REPO), one branch per weekday:
+   backup-sun … backup-sat. Each night's branch is a fresh snapshot with no history, so there are 7 restore points and
+   anything deleted is gone from the backup within a week (privacy.html says so). Main is never touched.
+
+   The Workers free plan allows ~10 ms of CPU and 50 outgoing requests a run, so the cron (every 5 minutes, 08:00-13:55
+   UTC, i.e. 1-7 AM in Utah) does a little each time: it uploads a few photos or files that GitHub doesn't have yet
+   (each photo goes up once, ever: `backup_blobs` remembers its git blob), and once nothing is waiting it writes the
+   night's snapshot in one tree + commit + branch update. Photos and files are referenced by their blob, so a snapshot
+   costs a few requests no matter how big the closets get.
+
+   Layout of a snapshot: db/<table>.json (users, invites, codes, joins, reports, files, photos: rows; files/photos rows
+   without their contents), files/<uid>/<path>, photos/<uid>/<path>, README.md. Not included: kv (holds the sealed
+   GitHub token), rl, backup_blobs. Restore: worker/restore.mjs turns a checkout into SQL for `wrangler d1 execute`. */
+const BACKUP_DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const BACKUP_BYTES = 1500000, BACKUP_MAX = 6;   // per run: keep CPU (base64) and request counts well inside the free plan
+function ghGit(env, token, path, method = 'GET', body) {
+  const repo = String(env.OWNER_REPO || '').trim();
+  return fetch(`https://api.github.com/repos/${repo}/git/${path}`, { method, body: body ? JSON.stringify(body) : undefined,
+    headers: { Authorization: `Bearer ${token}`, 'User-Agent': 'rail-api', 'X-GitHub-Api-Version': '2022-11-28', Accept: 'application/vnd.github+json', ...(body ? { 'Content-Type': 'application/json' } : {}) } });
+}
+async function ghJson(r, what) { if (!r.ok) throw new Error(`backup: ${what} ${r.status} ${(await r.text()).slice(0, 200)}`); return r.json(); }
+async function backupStep(env, now = new Date(), { force = false } = {}) {
+  await init(env);
+  if (!/^[\w.-]+\/[\w.-]+$/.test(String(env.OWNER_REPO || '').trim())) return { ok: false, why: 'no OWNER_REPO' };
+  const token = await ghToken(env); if (!token) return { ok: false, why: 'no GitHub token' };
+  const date = now.toISOString().slice(0, 10), branch = 'backup-' + BACKUP_DAYS[now.getUTCDay()];
+  const lastRow = await env.DB.prepare("SELECT v FROM kv WHERE k = 'backup_last'").first();
+  let last = null; try { last = lastRow ? JSON.parse(lastRow.v) : null; } catch {}
+  if (!force && last && last.date === date) return { ok: true, done: true, last };
+  // 1. upload what GitHub doesn't have yet: files whose current version has no blob, then photos
+  const files = (await env.DB.prepare("SELECT f.uid, f.path, f.sha, f.at, b.sha AS blob FROM files f LEFT JOIN backup_blobs b ON b.k = 'f:' || f.uid || ':' || f.path || ':' || f.sha").all()).results || [];
+  const photos = (await env.DB.prepare("SELECT p.uid, p.path, p.size, p.at, b.sha AS blob FROM photos p LEFT JOIN backup_blobs b ON b.k = 'p:' || p.uid || ':' || p.path").all()).results || [];
+  const todo = [...files.filter(f => !f.blob).map(f => Object.assign(f, { kind: 'f', size: 0 })), ...photos.filter(p => !p.blob).map(p => Object.assign(p, { kind: 'p' }))];
+  let sent = 0, bytes = 0;
+  for (const t of todo) {
+    if (sent >= BACKUP_MAX || (sent && bytes + t.size > BACKUP_BYTES)) break;
+    let content;
+    if (t.kind === 'f') { const r = await env.DB.prepare('SELECT body FROM files WHERE uid = ?1 AND path = ?2').bind(t.uid, t.path).first(); if (!r) continue; content = toB64(new TextEncoder().encode(r.body)); }
+    else { const r = await env.DB.prepare('SELECT bytes FROM photos WHERE uid = ?1 AND path = ?2').bind(t.uid, t.path).first(); if (!r) continue; content = toB64(new Uint8Array(r.bytes)); }
+    const blob = await ghJson(await ghGit(env, token, 'blobs', 'POST', { content, encoding: 'base64' }), 'blob');
+    const k = t.kind === 'f' ? `f:${t.uid}:${t.path}:${t.sha}` : `p:${t.uid}:${t.path}`;
+    await env.DB.prepare('INSERT OR REPLACE INTO backup_blobs (k, sha, at) VALUES (?1, ?2, ?3)').bind(k, blob.sha, Date.now()).run();
+    t.blob = blob.sha; sent++; bytes += t.size;
+  }
+  const waiting = todo.filter(t => !t.blob).length;
+  // the last runs of the window snapshot whatever is up, so a huge backlog can't skip a night
+  if (waiting && !force && now.getUTCHours() < 13) return { ok: true, uploaded: sent, waiting };
+  // 2. the snapshot: table rows + every file and photo by blob, one orphan commit, force the weekday branch to it
+  const rows = async sql => (await env.DB.prepare(sql).all()).results || [];
+  const db = {
+    users: await rows('SELECT uid, sub, email, name, made, seen FROM users ORDER BY uid'),
+    invites: await rows('SELECT email, made, used FROM invites ORDER BY email'),
+    codes: await rows('SELECT code, label, max, used, made, off FROM codes ORDER BY code'),
+    joins: await rows('SELECT uid, code, at FROM joins ORDER BY uid'),
+    reports: await rows('SELECT id, uid, email, kind, text, ctx, at FROM reports ORDER BY id'),
+    files: files.filter(f => f.blob).map(({ uid, path, sha, at }) => ({ uid, path, sha, at })),
+    photos: photos.filter(p => p.blob).map(({ uid, path, size, at }) => ({ uid, path, size, at })),
+  };
+  const tree = [
+    { path: 'README.md', mode: '100644', type: 'blob', content: `# The Rail tester backup, ${date}\n\nNightly snapshot of the rail-api D1 database (made by worker/rail-api.js).\n${db.users.length} accounts, ${db.files.length} files, ${db.photos.length} photos${waiting ? `, ${waiting} not yet backed up` : ''}.\n\nRestore: see worker/restore.mjs in the-rail repo.\n` },
+    ...Object.entries(db).map(([t, v]) => ({ path: `db/${t}.json`, mode: '100644', type: 'blob', content: JSON.stringify(v, null, 1) })),
+    ...files.filter(f => f.blob).map(f => ({ path: `files/${f.uid}/${f.path}`, mode: '100644', type: 'blob', sha: f.blob })),
+    ...photos.filter(p => p.blob).map(p => ({ path: `photos/${p.uid}/${p.path}`, mode: '100644', type: 'blob', sha: p.blob })),
+  ];
+  const t = await ghJson(await ghGit(env, token, 'trees', 'POST', { tree }), 'tree');
+  const c = await ghJson(await ghGit(env, token, 'commits', 'POST', { message: `Backup ${date}: ${db.users.length} accounts, ${db.files.length} files, ${db.photos.length} photos`, tree: t.sha, parents: [] }), 'commit');
+  let r = await ghGit(env, token, `refs/heads/${branch}`, 'PATCH', { sha: c.sha, force: true });
+  if (r.status === 422 || r.status === 404) r = await ghGit(env, token, 'refs', 'POST', { ref: `refs/heads/${branch}`, sha: c.sha });
+  await ghJson(r, 'ref');
+  const out = { date, at: Date.now(), branch, commit: c.sha, accounts: db.users.length, files: db.files.length, photos: db.photos.length, waiting };
+  await env.DB.prepare("INSERT OR REPLACE INTO kv (k, v, at) VALUES ('backup_last', ?1, ?2)").bind(JSON.stringify(out), Date.now()).run();
+  // forget blobs of photos and file versions that are gone (deleted accounts, older versions of a file)
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM backup_blobs WHERE k LIKE 'p:%' AND k NOT IN (SELECT 'p:' || uid || ':' || path FROM photos)"),
+    env.DB.prepare("DELETE FROM backup_blobs WHERE k LIKE 'f:%' AND k NOT IN (SELECT 'f:' || uid || ':' || path || ':' || sha FROM files)"),
+  ]);
+  return { ok: true, uploaded: sent, snapshot: out };
 }
 
 /* ---------------- sign-in ---------------- */
