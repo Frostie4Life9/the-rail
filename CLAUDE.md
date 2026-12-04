@@ -51,7 +51,7 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   whole first visit in Playwright against the real Worker). Both need `miniflare@4`.
 - Adding a piece: `openCamera()` in index.html is an in-app viewfinder (getUserMedia) with a dashed outline per type
   (`SIL`, 300x400 frame) and a box for a corner of white paper. `photo.js` (pure functions, `RailPhoto`) white-balances
-  each shot from that paper (falls back to a gentle ±8% gray-world and says "approximate"), lets you tap anything white
+  each shot from that paper (reads the brightest cluster in the box so half-covered paper still works, falls back to a gentle ±4% gray-world and says "approximate"; a shadow toe keeps near-blacks from being lifted or tinted), lets you tap anything white
   to re-fix, and the shot is cropped to the outline (`FRAME.garment`). Library photos: no outline/crop, tap-to-fix.
   Items record `colour_ref` (paper / tap / auto); `uncalibrated` is true for auto. Tests: `node test/photo.mjs`,
   `node test/camera.mjs <data> <out> <flatlay.y4m> <library.jpg>` (Chromium fake camera; make the y4m with a warm cast).

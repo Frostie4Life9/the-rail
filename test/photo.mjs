@@ -67,5 +67,25 @@ ok(Math.max(...r.gains) <= 2.4 + 1e-9, "gain capped in the dark");
 const t = P.tapRect(0.5, 0.5, { width: 300, height: 400 });
 ok(t.w > 0 && t.h > 0 && Math.abs(t.w * 300 - t.h * 400) < 1, "tap rect is square on screen");
 
+// 8. Paper only half in the box, the rest a green sheet (a real first try): still read as paper, and no green cast.
+img = scene({ floor: [150, 172, 140], cast: [1, 0.97, 0.95] });
+for (let y = 0; y < 400; y++) for (let x = 0; x < 300; x++) {
+  const u = x / 300, v = y / 400, i = (y * 300 + x) * 4;
+  if (u > P.FRAME.paper.x - 0.02 && v > P.FRAME.paper.y - 0.02 && u < 0.82) { img.data[i] = 150; img.data[i + 1] = 167; img.data[i + 2] = 133; }
+}
+r = P.correct(img, P.FRAME.paper);
+ok(r.how === "paper", `half paper on a green sheet: paper found (${r.why || ""})`);
+ok(ratio(r.gains) < 1.08, `half paper: gains stay near neutral ${r.gains.map(v => v.toFixed(2))}`);
+
+// 9. A black tee stays black: not lifted, not tinted, with paper and in the fallback.
+const blackTee = [34, 35, 38];
+for (const paper of [true, false]) {
+  img = scene({ garment: blackTee, floor: [150, 172, 140], paper, cast: [0.95, 0.95, 1] });
+  r = P.correct(img, P.FRAME.paper);
+  const t = at(r.img, 0.5, 0.4), was = at(img, 0.5, 0.4);
+  ok(Math.max(...t) <= Math.max(...was) + 4, `black tee not lifted (${paper ? "paper" : "auto"}) ${was} -> ${t}`);
+  ok(t[2] - Math.min(t[0], t[1]) <= was[2] - Math.min(was[0], was[1]) + 3, `black tee not turned blue (${paper ? "paper" : "auto"}) ${t}`);
+}
+
 console.log(`photo: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

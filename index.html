@@ -936,7 +936,7 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <script src="cutout.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.04-b";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.04-c";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"]];
 const TYPES = {tee:"top",collared:"top",crewneck:"top",hoodie:"top",knit:"top",outerwear:"layer",
   trousers:"bottom",joggers:"bottom",shorts:"bottom",shoes:"shoes",socks:"socks",cap:"cap"};
@@ -2049,13 +2049,15 @@ const SIL_OF = {tee:"tee", collared:"shirt", crewneck:"sweat", knit:"sweat", hoo
   trousers:"pants", joggers:"pants", shorts:"shorts", shoes:"shoes", socks:"socks", cap:"cap"};
 // 300x400 frame; the garment area is x 18-282, y 20-324 and the paper box sits bottom-right (photo.js FRAME).
 const SIL = {
-  tee: `<path class="sil" d="M108 44 Q150 74 192 44 L232 58 L282 108 L250 150 L226 130 L226 318 L74 318 L74 130 L50 150 L18 108 L68 58 Z"/>`,
-  sweat: `<path class="sil" d="M112 40 Q150 68 188 40 L228 54 Q250 64 258 96 L282 294 L250 300 L232 146 L230 318 L70 318 L68 146 L50 300 L18 294 L42 96 Q50 64 72 54 Z"/><path class="det" d="M74 300 L226 300"/>`,
-  hoodie: `<path class="sil" d="M112 40 Q150 68 188 40 L228 54 Q250 64 258 96 L282 294 L250 300 L232 146 L230 318 L70 318 L68 146 L50 300 L18 294 L42 96 Q50 64 72 54 Z"/><path class="det" d="M112 40 Q118 14 150 14 Q182 14 188 40 M96 236 L204 236 L196 286 L104 286 Z"/>`,
-  shirt: `<path class="sil" d="M114 38 L186 38 L230 54 Q250 64 258 96 L282 294 L250 300 L232 146 L230 318 L70 318 L68 146 L50 300 L18 294 L42 96 Q50 64 70 54 Z"/><path class="det" d="M114 38 L150 72 L186 38 M150 72 L150 318"/>`,
-  jacket: `<path class="sil" d="M110 34 L190 34 L236 50 Q256 60 262 94 L282 300 L246 306 L234 150 L234 322 L66 322 L66 150 L54 306 L18 300 L38 94 Q44 60 64 50 Z"/><path class="det" d="M110 34 L138 96 L150 70 L162 96 L190 34 M150 96 L150 322"/>`,
-  pants: `<path class="sil" d="M84 22 L216 22 L230 318 L164 318 L150 112 L136 318 L70 318 Z"/><path class="det" d="M84 40 L216 40"/>`,
-  shorts: `<path class="sil" d="M78 62 L222 62 L240 252 L162 262 L150 150 L138 262 L60 252 Z"/><path class="det" d="M78 80 L222 80"/>`,
+  // flat-laid, front view. Body roughly 0.75x as wide as it is long; short sleeves drop about 40 degrees from the shoulder.
+  tee: `<path class="sil" d="M116 40 Q150 68 184 40 L246 56 L282 86 L264 124 L246 112 L248 308 L52 308 L54 112 L36 124 L18 86 L54 56 Z"/>`,
+  // long sleeves laid down beside the body, angled slightly out
+  sweat: `<path class="sil" d="M116 42 Q150 68 184 42 L234 56 Q254 64 260 92 L282 286 L250 294 L234 136 L236 304 L64 304 L66 136 L50 294 L18 286 L40 92 Q46 64 66 56 Z"/><path class="det" d="M68 288 L232 288"/>`,
+  hoodie: `<path class="sil" d="M116 42 Q150 68 184 42 L234 56 Q254 64 260 92 L282 286 L250 294 L234 136 L236 304 L64 304 L66 136 L50 294 L18 286 L40 92 Q46 64 66 56 Z"/><path class="det" d="M116 42 Q120 20 150 20 Q180 20 184 42 M102 218 L198 218 L190 270 L110 270 Z"/>`,
+  shirt: `<path class="sil" d="M118 36 L182 36 L234 52 Q254 62 260 92 L282 286 L250 294 L234 136 L236 312 L64 312 L66 136 L50 294 L18 286 L40 92 Q46 62 66 52 Z"/><path class="det" d="M118 36 L150 66 L182 36 M150 66 L150 312"/>`,
+  jacket: `<path class="sil" d="M114 32 L186 32 L238 48 Q258 58 264 90 L282 296 L248 304 L236 140 L238 320 L62 320 L64 140 L52 304 L18 296 L36 90 Q42 58 62 48 Z"/><path class="det" d="M114 32 L138 94 L150 68 L162 94 L186 32 M150 94 L150 320"/>`,
+  pants: `<path class="sil" d="M82 22 L218 22 L234 318 L164 318 L150 116 L136 318 L66 318 Z"/><path class="det" d="M82 40 L218 40"/>`,
+  shorts: `<path class="sil" d="M66 56 L234 56 L256 256 L166 268 L150 158 L134 268 L44 256 Z"/><path class="det" d="M66 76 L234 76"/>`,
   shoes: `<path class="sil" d="M98 38 Q134 40 138 96 L136 270 Q130 312 98 312 Q66 312 62 270 L60 96 Q62 40 98 38 Z M202 38 Q238 40 240 96 L238 270 Q234 312 202 312 Q170 312 164 270 L162 96 Q166 40 202 38 Z"/>`,
   socks: `<path class="sil" d="M76 34 L126 34 L126 236 Q126 300 66 300 L42 300 Q26 272 52 254 L76 240 Z M174 34 L224 34 L224 236 Q224 300 164 300 L140 300 Q124 272 150 254 L174 240 Z"/>`,
   cap: `<path class="sil" d="M150 52 A92 92 0 1 1 149.9 52 Z"/><path class="det" d="M82 206 Q150 330 218 206"/>`,
@@ -2063,7 +2065,7 @@ const SIL = {
 const camOverlay = type => `<svg viewBox="0 0 300 400" preserveAspectRatio="none" aria-hidden="true">${SIL[SIL_OF[type] || "tee"]}
   <rect class="paper" x="${RailPhoto.FRAME.paper.x * 300}" y="${RailPhoto.FRAME.paper.y * 400}" width="${RailPhoto.FRAME.paper.w * 300}" height="${RailPhoto.FRAME.paper.h * 400}" rx="6"/>
   <text class="plab" text-anchor="middle" x="${(RailPhoto.FRAME.paper.x + RailPhoto.FRAME.paper.w / 2) * 300}" y="${(RailPhoto.FRAME.paper.y + RailPhoto.FRAME.paper.h / 2) * 400 + 4}">PAPER</text></svg>`;
-const CAM_HINT = "Lay it flat, hold the phone level above it and fill the outline. Put a corner of plain white paper in the box.";
+const CAM_HINT = "Lay it flat, hold the phone level above it and fill the outline. Slide plain white paper under the box so it fills it.";
 
 function openCamera(type, file) {
   return new Promise(done => {
@@ -2088,7 +2090,7 @@ function openCamera(type, file) {
       const ok = st.how !== "auto";
       badge.hidden = false; badge.className = "cam-badge " + (ok ? "ok" : "warn");
       badge.textContent = st.how === "paper" ? "Colour fixed from the paper" : st.how === "tap" ? "Colour fixed from what you tapped"
-        : st.why === "too coloured" || st.why === "no paper" || st.why === "not even" ? "No white paper found, so the colour is approximate" : "Colour is approximate";
+        : st.why === "too coloured" || st.why === "no paper" || st.why === "not even" || st.why === "paper barely in the box" ? "No white paper found, so the colour is approximate" : "Colour is approximate";
       hint.textContent = ok ? "Looks off? Tap anything plain white to fix the colour from that." : "Tap anything plain white in the photo to fix the colour, or retake with paper in the box.";
       bot.innerHTML = `<button class="side" data-c="retake">Retake</button><button class="cam-use" data-c="use">Use photo</button><span></span>`;
     };
