@@ -157,6 +157,16 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   tailored jacket (`tailored()`: blazer, sport coat, suit jacket), not an overcoat; coats don't count toward a style's
   dressiness. Business casual allows dress shoes (`shoeHi: 5`). A hoodie or sweater worn over a tee counts toward
   `topTooWarm` (it used to slip past it on hot days).
+- Design pass (since 2026.12.04-o, one CSS block after `.sr{…}` marked "design pass"): titles off Today are a step smaller
+  (`.mast.hero` keeps Today's weekday big); once the title scrolls off, `#minibar` (title, sync, `headBtns()`) slides in
+  (`chrome()` / `onScroll()` after each render); every `.filters` / `.smarts` row bleeds to the screen edge and fades on the
+  side with more (`chipHint()`, classes `more-l` / `more-r`, kept current by a MutationObserver on the sheet); the colour bar
+  and profile strip sit on a track with a faint edge on each swatch so black shows on dark; a closet under 5 pieces is two big
+  columns plus a dashed "Add a piece" tile; Add a piece folds to a round + past 140px of scroll (`html.scrolled`); toasts sit
+  above the FAB; a sheet with 3+ actions lays them two to a row, unpinned. Today hides the hamper strip until there's
+  something to say. Screenshots: `node test/design.mjs <out> <seed-dir>...` (375 and 390 wide, light and dark).
+  New-tester walkthrough: `FONTS=<dir> node test/walkthrough.mjs <out>` (375x667 iPhone Safari, real Worker, real model, fake
+  camera: invite link, Add a bunch x5, shoes and socks, casual + business, wear, share, profile, friend, closet tools).
 - Every change in the app is a named op (`OPS` in index.html) that is applied locally, queued, then
   re-applied to a fresh copy of the file and written with its sha — keep ops deterministic and replayable.
 - The daily "Morning fit sheet" scheduled task writes today's plan into fit-log.json via tools/rail.py.

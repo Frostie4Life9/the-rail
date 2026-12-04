@@ -548,6 +548,67 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 .price{margin-top:4px}
 .price input{max-width:220px}
 .sheet .actions .fine{align-self:center}
+/* ---- design pass (2026.12.04, "Seamless" polish). Kept in one block on purpose: it tunes the rules above. ---- */
+/* the type scale: titles, section heads, card heads. Today's weekday stays the biggest thing in the app. */
+.mast h1,.mast .big .n{font-size:clamp(54px,16vw,88px)}
+.mast.hero h1{font-size:clamp(64px,19vw,104px)}
+.mast h1[style*="--fit"]{font-size:min(clamp(54px,16vw,88px),var(--fit))}
+.mast.hero h1[style*="--fit"]{font-size:min(clamp(64px,19vw,104px),var(--fit))}
+.mast .sub{margin-top:12px}
+.sect{font-size:clamp(32px,9.4vw,38px);margin:clamp(28px,8vw,36px) 0 12px}
+.empty h3{font-size:clamp(32px,9.4vw,38px)}
+.setup h3{font-size:clamp(38px,11.5vw,44px)}
+.sheet h2{font-size:clamp(40px,12.5vw,50px)}
+.item-hero h2{font-size:clamp(36px,11vw,46px)}
+.empty,.setup{margin-top:18px}
+/* a slim bar takes over once the big title has scrolled away: where you are, sync and Settings */
+.minibar{position:fixed;left:0;right:0;top:0;z-index:30;display:flex;align-items:center;gap:10px;
+  padding:calc(6px + var(--safe-t)) var(--sx-gut,16px) 6px;background:color-mix(in srgb,var(--page) 86%,transparent);
+  -webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 1px 0 var(--line);
+  transform:translateY(-110%);transition:transform .22s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.minibar.on{transform:none;pointer-events:auto}
+.minibar b{flex:1;min-width:0;font-family:var(--display);font-weight:800;text-transform:lowercase;font-size:30px;line-height:1;letter-spacing:-.01em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:3px}
+.minibar .sync{flex:none}
+.minibar .right{display:flex;align-items:center;gap:4px}
+html.signed-out .minibar{display:none}
+@media (prefers-reduced-motion:reduce){.minibar{transition:none}}
+/* chip rows run to the screen edge and fade on the side that has more, so a cut-off chip reads as "scroll" */
+.filters,.smarts{margin-left:calc(-1 * var(--bleed,var(--sx-gut,16px)));margin-right:calc(-1 * var(--bleed,var(--sx-gut,16px)));
+  padding-left:var(--bleed,var(--sx-gut,16px));padding-right:var(--bleed,var(--sx-gut,16px));scroll-padding-inline:var(--bleed,var(--sx-gut,16px))}
+.sheet{--bleed:20px}
+.settings .filters,.ed-photo .filters{margin-left:0;margin-right:0;padding-left:0;padding-right:0}
+.filters.more-r,.smarts.more-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent)}
+.filters.more-l,.smarts.more-l{-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px);mask-image:linear-gradient(90deg,transparent,#000 40px)}
+.filters.more-l.more-r,.smarts.more-l.more-r{-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 48px),transparent)}
+.filters .chip{flex:none}
+/* the closet colour bar sits on its own track, and every swatch has a faint edge: black shows on dark, white on light */
+.cbar{height:32px;padding:3px;gap:3px;border-radius:11px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);margin-top:18px}
+.cbar button,.cbar span{border-radius:6px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 18%,transparent)}
+.cbar.pal{height:26px;border-radius:9px}.cbar.pal span{border-radius:5px}
+@media (prefers-color-scheme:dark){.cbar{background:#3A3445;box-shadow:none}.cbar button,.cbar span{box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}}
+/* a small closet: two big columns, and the empty space asks for the next piece */
+.grid.few{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 16px}
+.grid.few .tile .nm{font-size:15px}.grid.few .tile .cl{font-size:13.5px}
+.add-tile{display:block;text-align:left;color:var(--muted)}
+.add-tile .ph{border-radius:22px;box-shadow:inset 0 0 0 1.5px var(--line);background:color-mix(in srgb,var(--surface) 50%,transparent);border:0}
+.add-tile .ph::after{display:none}
+.add-tile .ph svg{width:30px;height:30px;color:var(--sage)}
+.add-tile .nm{color:var(--text)}
+.pile:has(.none){height:130px}
+/* a sheet with more than two actions lays them out two to a row instead of squeezing labels onto three lines */
+.sheet-actions{flex-wrap:wrap}
+.sheet-actions .btn{flex:1 1 calc(50% - 5px);white-space:nowrap;padding:0 12px}
+.sheet-actions:has(> :nth-child(3)){position:static;padding-bottom:0}
+/* the bottom: a shorter tab bar; Add a piece folds to a round + once you scroll; messages float above both */
+nav.tabs .in{height:58px}
+body{padding-bottom:calc(96px + var(--safe-b))}
+.fab{bottom:calc(86px + var(--safe-b));height:54px;transition:padding .22s,width .22s,gap .22s;overflow:hidden;white-space:nowrap}
+html.scrolled .fab{width:54px;padding:0;gap:0;justify-content:center}
+html.scrolled .fab::after{content:"";display:none}
+.toast{bottom:calc(86px + var(--safe-b))}
+body:has(#view .fab) .toast{bottom:calc(152px + var(--safe-b))}
+body:has(#view .fab) .fb-end{margin-bottom:64px}
 </style>
 <!-- suite:css v11 · shared by Kitchen, Grocery, Lift, DishLog, Protocol, Rail, Game Log, Playback — edit tools/suite.py in the kitchen repo, not here -->
 <style id="suite-css">
@@ -1070,6 +1131,7 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <div class="scrim" id="scrim" hidden></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>
 <div class="toast" id="toast" role="status"></div>
+<div class="minibar" id="minibar" inert><b id="mini-t"></b><span id="mini-sync" class="sync"></span><span id="mini-btns" class="right"></span></div>
 
 <script src="engine.js"></script>
 <script src="insights.js"></script>
@@ -1079,7 +1141,7 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <script src="guess.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.04-n";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.04-o";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
 // Ties and belts only show up as filters once someone owns one.
 const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
@@ -1449,6 +1511,7 @@ function setSync() {
   const el = $("#sync"); if (!el) return;
   el.className = "sync" + (!online || queue.length ? " off" : "");
   el.textContent = syncing ? "Syncing…" : !online ? `Offline, ${queue.length} to sync` : queue.length ? `${queue.length} to sync` : S.synced ? "Synced" : "";
+  const mi = $("#mini-sync"); if (mi) { mi.className = el.className; mi.textContent = el.textContent; }
 }
 let sheetClosing = 0;   // a sheet opened while the last one is still sliding away must not be wiped by its timer
 function openSheet(html, onMount) {
@@ -1746,6 +1809,35 @@ if (bobMotion && bobMotion.addEventListener) bobMotion.addEventListener("change"
   watchBob();
 });
 
+/* ---------------- chrome: the slim title bar, the folding Add button, chip-row scroll hints ---------------- */
+// Once the big title has scrolled off, a slim bar shows where you are; past the first screenful Add a piece folds to a round +.
+function chrome() {
+  const mb = $("#minibar"); if (!mb) return;
+  const h = $("#view .mast h1");
+  $("#mini-t").textContent = h ? h.textContent : "";
+  $("#mini-btns").innerHTML = headBtns();
+  onScroll(); chipHints(document);
+}
+function onScroll() {
+  const mb = $("#minibar"), h = $("#view .mast h1");
+  const on = !!h && h.getBoundingClientRect().bottom < 4 && !document.documentElement.classList.contains("signed-out");
+  if (mb && mb.classList.contains("on") !== on) { mb.classList.toggle("on", on); mb.inert = !on; }
+  document.documentElement.classList.toggle("scrolled", scrollY > 140);
+}
+addEventListener("scroll", onScroll, {passive: true});
+// A chip row that runs off the screen fades on the side that has more.
+function chipHint(el) {
+  const max = el.scrollWidth - el.clientWidth;
+  el.classList.toggle("more-r", max > 2 && el.scrollLeft < max - 2);
+  el.classList.toggle("more-l", max > 2 && el.scrollLeft > 2);
+}
+function chipHints(root) { root.querySelectorAll(".filters,.smarts").forEach(chipHint); }
+document.addEventListener("scroll", e => { const t = e.target; if (t.classList && (t.classList.contains("filters") || t.classList.contains("smarts"))) chipHint(t); }, {passive: true, capture: true});
+addEventListener("resize", () => chipHints(document));
+let chipRaf = 0;   // sheets redraw themselves in many places; catch every new chip row
+new MutationObserver(() => { if (!chipRaf) chipRaf = requestAnimationFrame(() => { chipRaf = 0; chipHints(document); }); })
+  .observe(document.getElementById("sheet") || document.body, {childList: true, subtree: true});
+
 /* ---------------- views ---------------- */
 let lookIdx = 0;
 function render() {
@@ -1764,6 +1856,7 @@ function render() {
   if (tab === "settings") { if (!(cfg.session && cfg.me)) mountGsi(); else if (cfg.me.owner && invites === null) { invites = {invites: null}; loadInvites(); } }
   watchBob();
   setSync();
+  chrome();
 }
 // The looks slide sideways; the dots follow, and a redraw (after a sync) keeps you on the look you were on.
 function mountLooks() {
@@ -1826,9 +1919,9 @@ function viewToday() {
   const d = new Date(), plan = todayPlan(), worn = wornOn(todayStr());
   const day = d.toLocaleDateString("en-US", {weekday:"long"}), date = d.toLocaleDateString("en-US", {month:"long", day:"numeric"});
   const hn = hamperCount();
-  let out = `<header class="mast"><div class="row"><div class="right"><span id="sync" class="sync"></span>${headBtns()}</div></div>
+  let out = `<header class="mast hero"><div class="row"><div class="right"><span id="sync" class="sync"></span>${headBtns()}</div></div>
     <h1 style="${fitTitle(day)}">${esc(day)}</h1><p class="sub">${esc(date)}</p>${plan ? wxChips(plan.subtitle) : ""}</header>`;
-  if (S.log) out += `<div class="hamper"><span class="grow"><span class="dotp${hn ? "" : " ok"}" aria-hidden="true"></span>${hn ? `<span><b>${hn}</b> in the hamper</span>` : "Hamper's empty"}</span>
+  if (S.log && (hn || (items().length && !inSetup()))) out += `<div class="hamper"><span class="grow"><span class="dotp${hn ? "" : " ok"}" aria-hidden="true"></span>${hn ? `<span><b>${hn}</b> in the hamper</span>` : "Hamper's empty"}</span>
     ${hn ? `<button class="btn small ghost" data-tab="hamper">Open</button><button class="btn small" data-act="laundry">Did laundry</button>` : ""}</div>`;
   if (worn.length) out += `<p class="worn-badge" style="margin-top:12px">${ICON.check} Logged today: ${worn.map(w => esc(w.name)).join(", ")}</p>`;
   if (!S.log) return out + (!pullErr ? `<div class="empty"><h3>Loading your closet</h3>Pulling your closet down.</div>`
@@ -1876,15 +1969,18 @@ function viewCloset() {
   const groups = colourGroups(all.filter(i => !i.avoid)), byC = closetFilter.startsWith("#");
   const named = groups.slice(0, 3).map(g => g.name);
   const chips = [["all", `All ${all.length}`], ...slotsShown(), ["hamper", `Hamper ${hl.length}`], ...(fg.length ? [["forgotten", `Forgotten ${fg.length}`]] : [])];
+  // a small closet gets two big columns, and the space after the last piece asks for the next one
+  const few = closetFilter === "all" && all.length < 5;
+  const addTile = `<button class="tile add-tile" data-act="add-item"><span class="ph">${ICON.plus}</span><span class="nm">${all.length ? "Add another piece" : "Add your first piece"}</span><span class="cl">${all.length ? "Tops, bottoms, shoes" : "Lay it flat, shoot from above"}</span></button>`;
   return mast("Your", "Closet", {count: null}) +
     `<p class="sub" style="color:var(--muted);margin-top:14px">${plural(all.filter(i => !i.avoid).length, "piece")} in rotation, ${hl.length} in the hamper</p>
     ${!all.length ? "" : `<div class="cbar${byC ? " sel" : ""}" role="group" aria-label="Filter by colour">${groups.map(g => `<button data-filter="${g.hex}" aria-pressed="${closetFilter === g.hex}"
-      aria-label="${esc(g.name)}: ${g.n}" title="${esc(g.name)}: ${g.n}" style="flex:${g.n};background:${g.hex}${lum(g.hex) > .75 ? ";box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)" : ""}"></button>`).join("")}</div>
+      aria-label="${esc(g.name)}: ${g.n}" title="${esc(g.name)}: ${g.n}" style="flex:${g.n};background:${g.hex}"></button>`).join("")}</div>
     <div class="cbar-k"><span class="k">${byC ? `Showing ${esc(colourOf(list[0]?.colour).name)}` : `Mostly ${esc(named.slice(0, -1).join(", "))}${named.length > 1 ? " + " : ""}${esc(named[named.length - 1] || "")}`}</span><span class="k">${plural(groups.length, "colour")}</span></div>`}
     ${smartsHtml()}
     <div class="filters" role="group" aria-label="Filter">${chips.map(([k, l]) => `<button class="chip" aria-pressed="${closetFilter === k}" data-filter="${k}">${esc(l)}</button>`).join("")}</div>
     ${closetFilter === "forgotten" ? `<p class="mini-list">Not worn in 30 days or more. Tap one, then Style it to see the fits it makes.</p>` : ""}
-    <div class="grid">${list.map(i => pieceHtml(i.code, {note: closetFilter === "forgotten" && fgBy.has(i.code) ? forgotNote(fgBy.get(i.code)) : "", extra:`<button class="hit" data-act="item" data-code="${i.code}" aria-label="${esc(i.name)}"></button>`})).join("") || `<p class="mini-list" style="grid-column:1/-1">${all.length ? "Nothing here." : "Your closet is empty. Tap Add a piece to photograph your first one."}</p>`}</div>
+    <div class="grid${few ? " few" : ""}">${list.map(i => pieceHtml(i.code, {note: closetFilter === "forgotten" && fgBy.has(i.code) ? forgotNote(fgBy.get(i.code)) : "", extra:`<button class="hit" data-act="item" data-code="${i.code}" aria-label="${esc(i.name)}"></button>`})).join("") || (few ? "" : `<p class="mini-list" style="grid-column:1/-1">Nothing here.</p>`)}${few ? addTile : ""}</div>
     <button class="fab" data-act="add-item" aria-label="Add a piece">${ICON.plus}</button>`;
 }
 
@@ -2237,9 +2333,9 @@ async function socialAct(a, act) {
     a.disabled = true;
     try {
       await API.json("/friends/" + path, "POST", {handle: h});
-      toast(msg(who?.name || SO.view?.profile?.name || "@" + h));
+      const said = msg(who?.name || SO.view?.profile?.name || "@" + h);
       if (act === "so-remove") { tab = "me"; SO.view = null; }
-      SO.lists = await API.json("/friends"); render();
+      SO.lists = await API.json("/friends").catch(() => SO.lists); render(); toast(said);   // the toast lands with the updated list
     } catch (err) { a.disabled = false; toast(err.message); }
   }
 }
@@ -2603,7 +2699,8 @@ function suggestSheet(opt = {}) {
       const w = weather(); st.problems = [];
       if (!w) return st.fits = [];
       const occ = OCCASIONS.find(o => o[0] === st.kind) || OCCASIONS[0];
-      const r = RailEngine.suggest({wardrobe: S.wardrobe, log: S.log || {worn: [], planned: []}, laundry: S.laundry || DEFAULTS["laundry.json"]()},
+      const lau = S.laundry || DEFAULTS["laundry.json"]();   // "after the wash": the whole hamper counts as clean
+      const r = RailEngine.suggest({wardrobe: S.wardrobe, log: S.log || {worn: [], planned: []}, laundry: opt.afterWash ? {...lau, last_full: "9999", dirtied: {}} : lau},
         {today: todayStr(), weather: w, occasion: {kind: st.kind, phase: occ[2]}, n: opt.filter ? 24 : 3, salt: st.salt, exclude: st.shown, rules: engineRules(), weights: learnedWeights() || undefined, style: st.style, must: opt.must});
       if (opt.filter) r.fits = r.fits.filter(f => opt.filter(f.items)).slice(0, 3);
       const miss = missingSlots();
@@ -2690,7 +2787,7 @@ function styleIt(code) {
       : "It doesn't make a strong fit with your closet yet, so these are the closest.";
   } catch {}
   const away = isDirty(code) ? " It's in the hamper now, so these are for after the wash." : "";
-  suggestSheet({must: code, style, title: "Style it", lead: `Built around the ${lc(it.name)}. ${line}${away}`});
+  suggestSheet({must: code, style, title: "Style it", lead: `Built around the ${lc(it.name)}. ${line}${away}`, afterWash: !!away});
 }
 
 // Next best buy: the piece (from a list of plain, findable basics) that would add the most new good fits.
