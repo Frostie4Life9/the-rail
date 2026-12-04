@@ -516,6 +516,38 @@ html.signed-out nav.tabs,html.signed-out .mast .gear{display:none}
 html:not(.rail-owner) body{padding-top:var(--safe-t)}
 .btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* closet insights: next best buy, trip, cost per wear, today's challenge */
+.smarts{display:flex;gap:6px;overflow-x:auto;margin-top:16px;scrollbar-width:none;padding-bottom:2px}
+.smarts::-webkit-scrollbar{display:none}
+.smarts .btn{flex:none;white-space:nowrap}
+.chal{margin-top:22px;padding:20px 20px 18px;border-radius:24px;background:var(--surface)}
+.chal h3{font-family:var(--display);font-weight:800;text-transform:lowercase;font-size:34px;line-height:.82;letter-spacing:-.015em;margin:8px 0 8px;overflow-wrap:anywhere}
+.chal p{color:var(--muted);font-size:14.5px;line-height:1.4}
+.chal .worn-badge{color:var(--text)}
+.chal .actions{margin-top:12px}
+.sheet .fine{color:var(--muted);margin-top:12px;line-height:1.4}
+.sheet .lead.warn{color:var(--amber)}
+.sheet .ins-h{margin:22px 0 6px;font-weight:700;font-size:14.5px}
+.ess{margin:0;padding:0 0 0 18px;color:var(--text);font-size:14.5px;line-height:1.45}
+.ess li{margin:4px 0}
+.buys{margin-top:16px;border-top:1px solid var(--line)}
+.buy{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.buy .sw{width:40px;height:40px;border-radius:12px;flex:none;box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--text) 14%,transparent)}
+.buy .t{flex:1;min-width:0}
+.buy .t b{display:block;font-weight:600;font-size:15.5px}
+.buy .t>span{display:block;font-size:13px;line-height:1.35;color:var(--muted);margin-top:2px}
+.buy .t .k{display:block;color:var(--sage);font-weight:700;margin:0 0 1px}
+.buy .n{flex:none;text-align:right;font-family:var(--display);font-weight:800;font-size:32px;line-height:.8;color:var(--text);font-variant-numeric:tabular-nums}
+.buy .n i{display:block;font:500 12px var(--body);font-style:normal;color:var(--muted);margin-top:4px}
+.buy.best .n{color:var(--sage)}
+.trip-sum{display:flex;gap:10px;margin-top:18px}
+.trip-sum div{flex:1;padding:12px 14px;border-radius:18px;background:var(--raised)}
+.trip-sum b{display:block;font-family:var(--display);font-weight:800;font-size:40px;line-height:.8;font-variant-numeric:tabular-nums}
+.trip-sum span{display:block;font-size:13px;color:var(--muted);margin-top:4px}
+.sheet button.prow{width:100%;text-align:left;background:none}
+.price{margin-top:4px}
+.price input{max-width:220px}
+.sheet .actions .fine{align-self:center}
 </style>
 <!-- suite:css v11 · shared by Kitchen, Grocery, Lift, DishLog, Protocol, Rail, Game Log, Playback — edit tools/suite.py in the kitchen repo, not here -->
 <style id="suite-css">
@@ -1040,6 +1072,7 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <div class="toast" id="toast" role="status"></div>
 
 <script src="engine.js"></script>
+<script src="insights.js"></script>
 <script src="photo.js"></script>
 <script src="cutout.js"></script>
 <script src="live.js"></script>
@@ -1522,13 +1555,13 @@ function qtyHtml(code) {
   return `<span class="qty${clean <= Math.ceil(pool * .15) ? " low" : ""}" title="${clean} of ${pool} pairs clean">×${clean}</span>`;
 }
 // A tile: the cut-out on a soft swatch of its own colour (Closet, Diary, rails).
-function pieceHtml(code, {extra = ""} = {}) {
+function pieceHtml(code, {extra = "", note = ""} = {}) {
   const it = item(code);
   if (!it) return `<div class="piece tile"><div class="ph"></div><div class="nm">Unknown piece</div></div>`;
   const dirty = isDirty(code), pool = poolSize(code), clean = pool ? pairsClean(code) : 0;
   return `<div class="piece tile${dirty ? " dirty" : ""}${it.avoid ? " hidden-item" : ""}" data-sx-key="${esc(code)}" style="--fc:${fcOf(code)}">${extra}${qtyHtml(code)}
     <div class="ph">${img(it.photo, it.name, rawCls(it.photo))}${dirty && !pool ? `<span class="hp">In hamper</span>` : ""}</div>
-    <div class="nm">${esc(it.name)}</div><div class="cl">${pool ? `${clean} of ${pool} pairs clean` : dirty ? "In the hamper" : esc(it.colour)}${it.avoid ? ", hidden" : ""}</div></div>`;
+    <div class="nm">${esc(it.name)}</div><div class="cl">${note ? esc(note) : pool ? `${clean} of ${pool} pairs clean` : dirty ? "In the hamper" : esc(it.colour)}${it.avoid ? ", hidden" : ""}</div></div>`;
 }
 
 /* A flat lay: pieces placed like a styled product shot. Outer layer in front, what's under it peeking out,
@@ -1810,7 +1843,7 @@ function viewToday() {
   if (!plan) {
     const last = (S.log.planned || [])[0];
     return out + `<div class="empty"><h3>No looks yet today</h3>${isOwnerUser() ? "The morning sheet lands at 6:59am." : "Tap Suggest fits and The Rail builds some from your closet and today's weather."}${last ? ` The last one was ${new Date(last.date + "T12:00").toLocaleDateString("en-US", {weekday:"long"})}.` : ""}
-      <div class="actions"><button class="btn primary" data-act="suggest">Suggest fits</button><button class="btn ghost" data-act="log-own">Build my own fit</button></div></div>`;
+      <div class="actions"><button class="btn primary" data-act="suggest">Suggest fits</button><button class="btn ghost" data-act="log-own">Build my own fit</button></div></div>` + chalHtml();
   }
   const total = plan.fits.length;
   out += `<div class="looks" id="looks">${plan.fits.map(f => {
@@ -1822,6 +1855,7 @@ function viewToday() {
     return lookHtml({n: f.n, total, name: f.name, when: f.when, note: f.note, codes: f.items, acts});
   }).join("")}</div>`;
   if (total > 1) out += `<div class="dots" role="group" aria-label="Looks">${plan.fits.map((f, i) => `<button data-look="${i}" aria-label="Look ${i + 1}: ${esc(f.name)}" aria-current="${i === lookIdx}"></button>`).join("")}</div>`;
+  out += chalHtml();
   out += `<div class="more"><button class="btn ghost" data-act="suggest">Suggest more fits</button><button class="btn ghost" data-act="log-own">Wore something else? Build it</button></div>`;
   return out;
 }
@@ -1834,19 +1868,23 @@ function colourGroups(list) {
   return [...m.values()].sort((a, b) => b.n - a.n);
 }
 function viewCloset() {
-  const all = items(), hl = inHamperList();
-  const list = closetFilter === "all" ? all : closetFilter === "hamper" ? hl
+  const all = items(), hl = inHamperList(), fg = forgottenList();
+  if (closetFilter === "forgotten" && !fg.length) closetFilter = "all";
+  const fgBy = new Map(fg.map(x => [x.code, x]));
+  const list = closetFilter === "all" ? all : closetFilter === "hamper" ? hl : closetFilter === "forgotten" ? fg.map(x => x.item)
     : closetFilter.startsWith("#") ? all.filter(i => colourOf(i.colour).hex === closetFilter) : all.filter(i => i.slot === closetFilter);
   const groups = colourGroups(all.filter(i => !i.avoid)), byC = closetFilter.startsWith("#");
   const named = groups.slice(0, 3).map(g => g.name);
-  const chips = [["all", `All ${all.length}`], ...slotsShown(), ["hamper", `Hamper ${hl.length}`]];
+  const chips = [["all", `All ${all.length}`], ...slotsShown(), ["hamper", `Hamper ${hl.length}`], ...(fg.length ? [["forgotten", `Forgotten ${fg.length}`]] : [])];
   return mast("Your", "Closet", {count: null}) +
     `<p class="sub" style="color:var(--muted);margin-top:14px">${plural(all.filter(i => !i.avoid).length, "piece")} in rotation, ${hl.length} in the hamper</p>
     ${!all.length ? "" : `<div class="cbar${byC ? " sel" : ""}" role="group" aria-label="Filter by colour">${groups.map(g => `<button data-filter="${g.hex}" aria-pressed="${closetFilter === g.hex}"
       aria-label="${esc(g.name)}: ${g.n}" title="${esc(g.name)}: ${g.n}" style="flex:${g.n};background:${g.hex}${lum(g.hex) > .75 ? ";box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)" : ""}"></button>`).join("")}</div>
     <div class="cbar-k"><span class="k">${byC ? `Showing ${esc(colourOf(list[0]?.colour).name)}` : `Mostly ${esc(named.slice(0, -1).join(", "))}${named.length > 1 ? " + " : ""}${esc(named[named.length - 1] || "")}`}</span><span class="k">${plural(groups.length, "colour")}</span></div>`}
+    ${smartsHtml()}
     <div class="filters" role="group" aria-label="Filter">${chips.map(([k, l]) => `<button class="chip" aria-pressed="${closetFilter === k}" data-filter="${k}">${esc(l)}</button>`).join("")}</div>
-    <div class="grid">${list.map(i => pieceHtml(i.code, {extra:`<button class="hit" data-act="item" data-code="${i.code}" aria-label="${esc(i.name)}"></button>`})).join("") || `<p class="mini-list" style="grid-column:1/-1">${all.length ? "Nothing here." : "Your closet is empty. Tap Add a piece to photograph your first one."}</p>`}</div>
+    ${closetFilter === "forgotten" ? `<p class="mini-list">Not worn in 30 days or more. Tap one, then Style it to see the fits it makes.</p>` : ""}
+    <div class="grid">${list.map(i => pieceHtml(i.code, {note: closetFilter === "forgotten" && fgBy.has(i.code) ? forgotNote(fgBy.get(i.code)) : "", extra:`<button class="hit" data-act="item" data-code="${i.code}" aria-label="${esc(i.name)}"></button>`})).join("") || `<p class="mini-list" style="grid-column:1/-1">${all.length ? "Nothing here." : "Your closet is empty. Tap Add a piece to photograph your first one."}</p>`}</div>
     <button class="fab" data-act="add-item" aria-label="Add a piece">${ICON.plus}</button>`;
 }
 
@@ -1908,8 +1946,9 @@ function viewWorn() {
   const top = Object.entries(counts).filter(([c]) => item(c)).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const since = new Date(Date.now() - 30 * 864e5).toLocaleDateString("en-CA");
   const recent = new Set(worn.filter(x => x.date >= since).flatMap(x => x.items));
-  const idle = items().filter(i => !i.avoid && !recent.has(i.code) && !["socks"].includes(i.slot));
-  const pickIdle = idle.length ? idle[Math.floor(Date.now() / 864e5) % idle.length] : null;
+  // forgotten pieces (insights.js): not worn in 30+ days, once the log goes back that far; new pieces don't count
+  const idle = window.RailInsights ? forgottenList().map(x => x.item) : items().filter(i => !i.avoid && !recent.has(i.code) && !["socks"].includes(i.slot));
+  const pickIdle = idle.length ? idle[Math.floor(Date.now() / 864e5) % Math.min(idle.length, 5)] : null;
   const monthName = base.toLocaleDateString("en-US", {month:"long"});
   const seen = new Set();
   let out = `<header class="mast"><div class="row"><div class="right"><span id="sync" class="sync"></span>${headBtns()}</div></div>
@@ -1920,8 +1959,8 @@ function viewWorn() {
   if (top.length) out += `<h2 class="sect">On repeat <span class="k">${inMonth.length ? "This month" : "All time"}</span></h2>
     <div class="repeat">${top.map(([c, n]) => `<div class="piece tile" style="--fc:${fcOf(c)}"><button class="hit" data-act="item" data-code="${c}" aria-label="${esc(item(c).name)}, worn ${n} times"></button>
       <div class="ph">${img(item(c).photo, "", rawCls(item(c).photo))}</div><div class="cl">${n}×</div></div>`).join("")}</div>`;
-  if (pickIdle) out += `<button class="nudge" data-act="build-with" data-code="${pickIdle.code}" style="--fc:${fcOf(pickIdle.code)}"><span class="ph">${img(pickIdle.photo, "", rawCls(pickIdle.photo))}</span>
-    <span><b>${esc(pickIdle.name)} hasn't been out in 30+ days</b><span>Build a fit around it?</span></span>${ICON.next}</button>`;
+  if (pickIdle) out += `<button class="nudge" data-act="style-it" data-code="${pickIdle.code}" style="--fc:${fcOf(pickIdle.code)}"><span class="ph">${img(pickIdle.photo, "", rawCls(pickIdle.photo))}</span>
+    <span><b>${esc(pickIdle.name)} hasn't been out in 30+ days</b><span>See the fits it makes</span></span>${ICON.next}</button>`;
   out += `<h2 class="sect">${esc(monthName)} fits</h2>`;
   if (!inMonth.length) out += `<div class="empty"><h3>Nothing logged</h3>${diaryOff ? "No fits this month." : "Tap “Wearing this” on a look and it shows up here."}</div>`;
   out += inMonth.map(x => {
@@ -1931,7 +1970,8 @@ function viewWorn() {
     ${x.worked ? `<p class="fb g">+ ${esc(x.worked)}</p>` : ""}${x.didnt ? `<p class="fb b">− ${esc(x.didnt)}</p>` : ""}
     ${(x.uncatalogued || []).length ? `<p class="mini-list">Also: ${x.uncatalogued.map(u => esc(u.name)).join(", ")}</p>` : ""}</div>`;
   }).join("");
-  if (idle.length > 1) out += `<h2 class="sect">Not worn in 30 days <span class="k">${idle.length}</span></h2><p class="mini-list">${idle.map(i => esc(i.name)).join(", ")}</p>`;
+  if (idle.length > 1) out += `<h2 class="sect">Not worn in 30 days <span class="k">${idle.length}</span></h2><p class="mini-list">${idle.map(i => esc(i.name)).join(", ")}</p>
+    ${window.RailInsights ? `<div class="actions"><button class="btn small ghost" data-act="show-forgotten">See them in Closet</button></div>` : ""}`;
   return out;
 }
 
@@ -2397,7 +2437,7 @@ function wearNote(c, logged) {
   const left = lim - wearsSinceWash(c) - (logged ? 0 : 1);
   return {t: `${it.colour}, ${left <= 0 ? "hamper after this" : `${left} more wear${left === 1 ? "" : "s"} before a wash`}`, warn: left <= 0};
 }
-function wearSheet({date, name, when, items: codes, n, weather, kind, style, suggested, passed}) {
+function wearSheet({date, name, when, items: codes, n, weather, kind, style, suggested, passed, challenge}) {
   const existing = wornOn(date).find(w => n ? w.from_plan === `${date}#${n}` : w.name === name);
   const st = {items:[...(existing?.items || codes)], name: existing?.name || name, photo:null, photoUrl: existing?.photo ? photoSrc(existing.photo) : ""};
   const paint = sh => {
@@ -2456,6 +2496,7 @@ function wearSheet({date, name, when, items: codes, n, weather, kind, style, sug
         const sug = suggested || existing?.suggested, pas = passed || existing?.passed;
         if (sug) rec.suggested = sug;
         if (pas && pas.length) rec.passed = pas;
+        const chal = challenge || existing?.challenge; if (chal) rec.challenge = chal;   // worn for today's challenge
         const payload = {rec};
         if (st.photo) {
           const slug = rec.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "fit";
@@ -2542,9 +2583,11 @@ async function loadWx() {   // today's sheet first, then a free forecast (Open-M
     return wxCache;
   } catch { return null; }
 }
-function suggestSheet() {
+// opt (all optional): must = a piece code every fit is built around (Style it, forgotten pieces); filter = a test each fit
+// must pass (today's challenge); title / lead = the sheet's words; challenge = id saved on the worn fit; style = start style.
+function suggestSheet(opt = {}) {
   if (!window.RailEngine) return toast("The fit engine didn't load. Reload the app.");
-  const st = {kind: new Date().getHours() < 17 ? "class" : "lounge", style: dayStyle(), salt: 0, wx: null, src: "", preset: null, rain: null, fits: [], shown: []};
+  const st = {kind: new Date().getHours() < 17 ? "class" : "lounge", style: opt.style && myStyles().includes(opt.style) ? opt.style : dayStyle(), salt: 0, wx: null, src: "", preset: null, rain: null, fits: [], shown: []};
   // a work style has no lounge fits, and its daytime chip reads "Work"
   const occs = () => { const work = st.style === "bizcas" || st.style === "business";
     return myOccasions().filter(o => !(work && o[0] === "lounge")).map(o => work && o[0] === "class" ? [o[0], "Work", o[2]] : o); };
@@ -2561,7 +2604,8 @@ function suggestSheet() {
       if (!w) return st.fits = [];
       const occ = OCCASIONS.find(o => o[0] === st.kind) || OCCASIONS[0];
       const r = RailEngine.suggest({wardrobe: S.wardrobe, log: S.log || {worn: [], planned: []}, laundry: S.laundry || DEFAULTS["laundry.json"]()},
-        {today: todayStr(), weather: w, occasion: {kind: st.kind, phase: occ[2]}, n: 3, salt: st.salt, exclude: st.shown, rules: engineRules(), weights: learnedWeights() || undefined, style: st.style});
+        {today: todayStr(), weather: w, occasion: {kind: st.kind, phase: occ[2]}, n: opt.filter ? 24 : 3, salt: st.salt, exclude: st.shown, rules: engineRules(), weights: learnedWeights() || undefined, style: st.style, must: opt.must});
+      if (opt.filter) r.fits = r.fits.filter(f => opt.filter(f.items)).slice(0, 3);
       const miss = missingSlots();
       // nothing in range for a slot: the engine used the dressiest pieces there are, so name the gap
       const short = (r.gaps || []).map(g => ({top: "tops", bottom: "pants", shoes: "shoes"}[g])).filter(Boolean);
@@ -2576,7 +2620,7 @@ function suggestSheet() {
     const paint = () => {
       const w = weather(), chip = (a, k, l, on) => `<button class="chip" aria-pressed="${on}" data-s="${a}" data-k="${k}">${l}</button>`;
       const line = w ? `${Math.round(w.lo)}–${Math.round(w.hi)}°F${w.rain >= 50 ? ", rain" : ""}${w.snow ? ", snow" : ""}${st.preset ? "" : `, ${st.src}`}` : "Checking the forecast…";
-      sh.innerHTML = `<div class="grab"></div><h2>Suggest fits</h2><p class="lead">${esc(line)}. Built from your closet, your hamper and what you've worn lately.</p>
+      sh.innerHTML = `<div class="grab"></div><h2>${esc(opt.title || "Suggest fits")}</h2><p class="lead">${opt.lead ? esc(opt.lead) + " " : ""}${esc(line)}.${opt.lead ? "" : " Built from your closet, your hamper and what you've worn lately."}</p>
         ${myStyles().length > 1 ? `<div class="filters" role="group" aria-label="Style">${myStyles().map(k => chip("style", k, styleLabel(k), st.style === k)).join("")}</div>` : ""}
         <div class="filters" role="group" aria-label="Occasion">${occs().map(([k, l]) => chip("kind", k, l, st.kind === k)).join("")}</div>
         <div class="filters" role="group" aria-label="Weather">${Object.keys(WX_PRESETS).map(k => chip("wx", k, k[0].toUpperCase() + k.slice(1), st.preset === k)).join("")}${chip("rain", "", "Rain", !!(w && w.rain >= 50))}</div>
@@ -2584,9 +2628,9 @@ function suggestSheet() {
           note: (f.why.length ? f.why.map((x, j) => j ? x : x[0].toUpperCase() + x.slice(1)).join(". ") + "." : "") + (f.capOptional ? " Cap optional." : ""),
           acts: `<button class="btn primary big" data-s="wear" data-i="${i}">${ICON.check} Wearing this</button><button class="btn round" data-s="share" data-i="${i}" aria-label="Share this fit" title="Share this fit">${ICON.share}</button>`})).join("")}
         ${st.gap ? `<p class="lead">${esc(st.gap)}</p>` : ""}
-        ${st.repeat ? `<p class="lead">That's every fit your closet can make for this right now. Add a few more pieces for more variety.</p>` : ""}
+        ${st.repeat ? `<p class="lead">${opt.must ? `That's every fit the ${esc(String(item(opt.must)?.name || "piece").toLowerCase())} makes for this right now. Try another occasion or weather.` : "That's every fit your closet can make for this right now. Add a few more pieces for more variety."}</p>` : ""}
         ${st.cold ? `<p class="lead">It's cold out and there's no clean jacket or coat in your closet yet. Add one so fits can layer up.</p>` : ""}
-        ${st.problems.length ? `<p class="lead">${esc(st.problems.join(". "))}.${missingSlots().length ? "" : " Do laundry or unhide something."}</p>` : w && !st.fits.length ? `<p class="lead">Nothing fits those rules right now.</p>` : ""}
+        ${st.problems.length ? `<p class="lead">${esc(st.problems.join(". "))}.${missingSlots().length ? "" : " Do laundry or unhide something."}</p>` : w && !st.fits.length ? `<p class="lead">${opt.filter ? "Nothing in your clean pieces meets this one for that occasion and weather. Try another." : "Nothing fits those rules right now."}</p>` : ""}
         <div class="sheet-actions"><button class="btn ghost" data-s="close">Close</button><button class="btn" data-s="again" ${st.fits.length && !st.repeat ? "" : "disabled"}>Show others</button></div>`;
     };
     const redo = () => { const y = sh.scrollTop; compute(); paint(); sh.scrollTop = y; };
@@ -2606,10 +2650,217 @@ function suggestSheet() {
         const f = st.fits[+b.dataset.i], occ = occs().find(o => o[0] === st.kind) || OCCASIONS.find(o => o[0] === st.kind);
         // the other fits on screen and the batches passed over teach the engine what you chose; `suggested` shows any swaps you make
         const passed = st.fits.filter(g => g !== f).map(g => g.items).concat(st.shown).slice(0, 8);
-        sh.onclick = null; return wearSheet({date: todayStr(), name: f.name, when: occ[1], items: bySlot(f.items), weather: weather(), kind: st.kind, style: st.style, suggested: f.items, passed});
+        sh.onclick = null; return wearSheet({date: todayStr(), name: f.name, when: occ[1], items: bySlot(f.items), weather: weather(), kind: st.kind, style: st.style, suggested: f.items, passed, challenge: opt.challenge});
       }
     };
   });
+}
+
+/* ---------------- closet insights (insights.js): next best buy, forgotten pieces, style a piece, trip packing,
+   cost per wear and today's challenge. All worked out on the phone from the closet and the fit engine; free. ---------------- */
+const railData = () => ({wardrobe: S.wardrobe, log: S.log || {worn: [], planned: []}, laundry: S.laundry || DEFAULTS["laundry.json"]()});
+const money = n => "$" + (Number.isInteger(n) || n >= 100 ? Math.round(n).toLocaleString("en-US") : n.toFixed(2));
+const perWear = n => "$" + (n >= 10 ? Math.round(n).toLocaleString("en-US") : n.toFixed(2));
+const lc = s => String(s || "").toLowerCase();
+const listWords = a => a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+const insightsOk = () => !!(window.RailInsights && window.RailEngine && S.wardrobe);
+// A piece's fits are built in today's style if it belongs there, else the first of this person's styles it fits.
+const styleFor = it => { const ok = k => RailInsights.inStyle(it, k); return ok(dayStyle()) ? dayStyle() : myStyles().find(ok) || dayStyle(); };
+const wornSig = () => { const w = S.log?.worn || []; return w.length + ":" + (w[0]?.logged_at || w[0]?.date || ""); };
+
+// Not worn in 30+ days (only once the log goes back 30 days, so a new closet is never "forgotten"). Cached per day.
+let forgotCache = {k: "", v: []};
+function forgottenList() {
+  if (!insightsOk()) return [];
+  const k = todayStr() + "|" + wornSig() + "|" + items().map(i => i.code + (i.avoid ? "h" : "")).join();
+  if (forgotCache.k !== k) { try { forgotCache = {k, v: RailInsights.forgotten(railData(), {today: todayStr()})}; } catch { forgotCache = {k, v: []}; } }
+  return forgotCache.v;
+}
+const forgotNote = x => x.days == null ? "Not worn yet" : `${x.days} days`;
+
+// Style it: every good fit a piece makes, built around it by the fit engine (Suggest fits with the piece fixed in).
+function styleIt(code) {
+  const it = item(code); if (!it || !window.RailEngine) return;
+  const style = styleFor(it);
+  let line = "";
+  try {
+    const pf = RailInsights.pieceFits(railData(), code, {style, weights: learnedWeights() || undefined});
+    if (pf && pf.good != null) line = pf.good
+      ? `It makes ${plural(pf.good, "good fit")} with your closet${pf.partners.length ? `, best with your ${listWords(pf.partners.slice(0, 2).map(c => lc(item(c)?.name)))}` : ""}.`
+      : "It doesn't make a strong fit with your closet yet, so these are the closest.";
+  } catch {}
+  const away = isDirty(code) ? " It's in the hamper now, so these are for after the wash." : "";
+  suggestSheet({must: code, style, title: "Style it", lead: `Built around the ${lc(it.name)}. ${line}${away}`});
+}
+
+// Next best buy: the piece (from a list of plain, findable basics) that would add the most new good fits.
+function nextBuySheet() {
+  openSheet(`<h2>Next best buy</h2><p class="lead">Working it out from your closet…</p>`, sh => {
+    setTimeout(() => {
+      if (sh.hidden || sh.querySelector("h2")?.textContent !== "Next best buy") return;
+      const w = learnedWeights() || undefined, st = myStyles();
+      let r = null, now = [];
+      try {
+        r = RailInsights.nextBuy(railData(), {styles: st, rules: myRules(), weights: w, n: 5});
+        now = st.map(k => [k, RailInsights.looks(railData(), {style: k, weights: w}).good]);
+      } catch (e) { reportError("nextBuy: " + (e && e.message)); }
+      const count = slot => items().filter(i => i.slot === slot && !i.avoid).length;
+      const nowLine = !now.length ? "" : now.length === 1 ? `Right now your closet makes ${plural(now[0][1], "good fit")}.`
+        : `Right now your closet makes ${listWords(now.map(([k, n]) => `${n} ${lc(styleLabel(k))}`))} fits.`;
+      const picks = r ? r.picks : [], ess = r ? r.essentials : [];
+      // what it goes with: the best partner from each other kind of piece, no name twice (two colourways of one shoe)
+      const goes = p => { const out = [], slots = new Set(), names = new Set();
+        for (const pass of [0, 1]) for (const c of p.partners) { const it = item(c); if (!it || out.length >= 3) continue;
+          const nm = lc(it.name); if (names.has(nm) || (pass === 0 && slots.has(it.slot))) continue; out.push(nm); names.add(nm); slots.add(it.slot); }
+        return out; };
+      const why = p => [
+        p.partners.length ? `Goes with your ${listWords(goes(p))}.` : "",
+        p.revives.length ? `Gives your ${listWords(p.revives.slice(0, 2).map(c => lc(item(c)?.name)))} ${p.revives.length === 1 ? "its" : "their"} first good fit.` : "",
+        st.length > 1 ? `For ${listWords(p.styles.map(k => lc(styleLabel(k))))}.` : "",
+      ].filter(Boolean).join(" ");
+      sh.innerHTML = `<div class="grab"></div><h2>Next best buy</h2>
+        <p class="lead">The one piece that would add the most new fits to what you own. You have ${plural(count("top"), "top")}, ${count("bottom")} pair${count("bottom") === 1 ? "" : "s"} of pants and ${count("shoes")} of shoes. ${nowLine}</p>
+        ${ess.length ? `<p class="rl ins-h">First, the basics</p><ul class="ess">${ess.map(e => `<li>${esc(e.text)}</li>`).join("")}</ul>` : ""}
+        ${picks.length ? `<div class="buys">${picks.map((p, i) => `<div class="buy${i ? "" : " best"}"><span class="sw" style="background:${colourOf(p.colour).hex}" aria-hidden="true"></span>
+          <div class="t">${i ? "" : `<span class="k">Best pick</span>`}<b>${esc(p.name)}</b><span>${esc(why(p))}</span></div>
+          <span class="n" aria-label="adds ${p.adds} fits">+${p.adds}<i>fits</i></span></div>`).join("")}</div>`
+          : `<p class="lead">${ess.length ? "Start with those." : "Your closet already covers the usual basics. None of them would add many new fits."}</p>`}
+        <p class="fine">A fit counts when it clears the same bar Suggest fits uses for colour, contrast and dressiness${st.length > 1 ? " in that style" : ""}. The weather doesn't count here, so the numbers hold all year. Buy one, add it, and the list moves on.</p>
+        <div class="sheet-actions"><button class="btn ghost" data-x="close">Close</button></div>`;
+      sh.onclick = e => { if (e.target.closest("[data-x=close]")) closeSheet(); };
+    }, 40);
+  });
+}
+
+// Pack a trip: days and weather in; the fewest pieces that make the most fits, and a fit for each day, out.
+const TRIP_WX = [["cold", "Cold"], ["cool", "Cool"], ["mild", "Mild"], ["warm", "Warm"], ["hot", "Hot"]];
+function tripSheet() {
+  const saved = ls("rail.trip") || {};
+  const st = {days: Math.min(14, Math.max(1, +saved.days || 4)), wx: TRIP_WX.some(w => w[0] === saved.wx) ? saved.wx : "mild", rain: !!saved.rain,
+    style: myStyles().includes(saved.style) ? saved.style : dayStyle(), res: null};
+  openSheet("", sh => {
+    const compute = () => {
+      try {
+        st.res = RailInsights.pack(railData(), {days: st.days, weather: Object.assign({}, RailInsights.WEATHER_PRESETS[st.wx], {rain: st.rain ? 80 : 0}),
+          style: st.style, rules: engineRules(), weights: learnedWeights() || undefined, isDirty});
+      } catch (e) { st.res = null; reportError("pack: " + (e && e.message)); }
+      ls("rail.trip", {days: st.days, wx: st.wx, rain: st.rain, style: st.style});
+    };
+    const row = (c, note) => { const it = item(c); return it ? `<div class="prow"><span class="th" style="--fc:${fcOf(c)}">${img(it.photo, "", rawCls(it.photo))}</span>
+      <div class="t"><b>${esc(it.name)}</b><span${note && /hamper/.test(note) ? ` class="warn"` : ""}>${esc(note || it.colour)}</span></div></div>` : ""; };
+    const paint = () => {
+      const r = st.res, chip = (a, k, l, on) => `<button class="chip" aria-pressed="${on}" data-t="${a}" data-k="${k}">${l}</button>`;
+      const T = RailInsights.WEATHER_PRESETS[st.wx];
+      let body = "";
+      if (!r) body = `<p class="lead">Couldn't work out a packing list. Try again.</p>`;
+      else if (r.missing && r.missing.length) body = `<p class="lead">Add ${listWords(r.missing.map(s => ({top: "a top", bottom: "some pants", shoes: "shoes"})[s]))} to your closet first.</p>`;
+      else {
+        const dirty = new Set(r.dirty), n = r.pieces.length + (r.socks ? 1 : 0);
+        const note = c => dirty.has(c) ? "In the hamper, wash it before you go" : c === r.coat ? "For getting there and back" : "";
+        const short = (r.short || []).map(s => ({top: "tops", bottom: "pants", shoes: "shoes"})[s]);
+        body = `<div class="trip-sum"><div><b>${n}</b><span>piece${n === 1 ? "" : "s"}</span></div><div><b>${r.fits}</b><span>fit${r.fits === 1 ? "" : "s"}</span></div><div><b>${r.days}</b><span>day${r.days === 1 ? "" : "s"}</span></div></div>
+          ${short.length ? `<p class="lead">Your closet is short on ${lc(styleLabel(st.style))} ${listWords(short)}, so this packs the dressiest you have.</p>` : ""}
+          ${r.fits < r.days ? `<p class="lead">${r.fits ? `These make ${plural(r.fits, "good fit")} for that weather, so some days repeat.` : "Nothing in your closet is a great match for that weather, so these are the closest."} Next best buy in Closet shows what would add more.</p>` : ""}
+          ${r.dirty.length ? `<p class="lead warn">${listWords(r.dirty.map(c => item(c)?.name).filter(Boolean))} ${r.dirty.length === 1 ? "is" : "are"} in the hamper. Wash before you go.</p>` : ""}
+          <p class="rl ins-h">Pack</p><div class="rows">${bySlot(r.pieces).map(c => row(c, note(c))).join("")}
+          ${r.socks ? row(r.socks.code, `${r.socks.pairs} pair${r.socks.pairs === 1 ? "" : "s"}${dirty.has(r.socks.code) ? ", wash first" : ""}`) : ""}</div>
+          <p class="rl ins-h">Day by day</p>${r.plan.map(p => `<div class="entry"><div class="top"><h3>Day ${p.day}</h3><span class="k d">${esc(p.name)}</span></div>
+            <div class="strip">${bySlot(p.items).map(c => item(c) ? `<span class="sw" style="--fc:${fcOf(c)}">${img(item(c).photo, item(c).name, rawCls(item(c).photo))}</span>` : "").join("")}</div></div>`).join("")}`;
+      }
+      sh.innerHTML = `<div class="grab"></div><h2>Pack a trip</h2><p class="lead">How long, and what weather. It packs the fewest pieces that make the most fits, and plans each day.</p>
+        <div class="stepper"><span class="lead" style="margin:0">Days</span><button class="btn small ghost" data-t="days-" aria-label="One day fewer" ${st.days <= 1 ? "disabled" : ""}>−</button><b>${st.days}</b><button class="btn small ghost" data-t="days+" aria-label="One more day" ${st.days >= 14 ? "disabled" : ""}>+</button></div>
+        <div class="filters" role="group" aria-label="Weather">${TRIP_WX.map(([k, l]) => chip("wx", k, l, st.wx === k)).join("")}${chip("rain", "", "Rain", st.rain)}</div>
+        <p class="fine">${T.lo}–${T.hi}°F${st.rain ? ", rain" : ""}</p>
+        ${myStyles().length > 1 ? `<div class="filters" role="group" aria-label="Style">${myStyles().map(k => chip("style", k, styleLabel(k), st.style === k)).join("")}</div>` : ""}
+        ${body}
+        <div class="sheet-actions"><button class="btn ghost" data-t="close">Close</button>${r && r.pieces.length ? `<button class="btn" data-t="copy">Copy list</button>` : ""}</div>`;
+    };
+    const redo = () => { const y = sh.scrollTop; compute(); paint(); sh.scrollTop = y; };
+    paint(); setTimeout(redo, 30);
+    sh.onclick = async e => {
+      const b = e.target.closest("[data-t]"); if (!b) return;
+      const a = b.dataset.t;
+      if (a === "close") return closeSheet();
+      if (a === "days-" || a === "days+") { st.days = Math.min(14, Math.max(1, st.days + (a === "days+" ? 1 : -1))); return redo(); }
+      if (a === "wx") { st.wx = b.dataset.k; return redo(); }
+      if (a === "rain") { st.rain = !st.rain; return redo(); }
+      if (a === "style") { st.style = b.dataset.k; return redo(); }
+      if (a === "copy") {
+        const r = st.res, name = c => item(c)?.name || "";
+        const text = [`Packing for ${plural(r.days, "day")} (${lc(TRIP_WX.find(w => w[0] === st.wx)[1])}${st.rain ? ", rain" : ""})`, "",
+          ...bySlot(r.pieces).map(c => "- " + name(c)), ...(r.socks ? [`- ${name(r.socks.code)} x${r.socks.pairs}`] : []), "",
+          ...r.plan.map(p => `Day ${p.day}: ${bySlot(p.items).map(name).join(", ")}`)].join("\n");
+        try { await navigator.clipboard.writeText(text); toast("List copied"); } catch { toast("Couldn't copy on this phone"); }
+      }
+    };
+  });
+}
+
+// Cost per wear: what each priced piece has cost per wear so far.
+function cpwSheet() {
+  const rows = insightsOk() ? RailInsights.costPerWear(railData()).filter(x => item(x.code)) : [];
+  const total = rows.reduce((a, x) => a + x.price, 0), worn = rows.reduce((a, x) => a + x.wears, 0);
+  const unpriced = items().filter(i => !(+i.price > 0)).length;
+  openSheet(`<h2>Cost per wear</h2>
+    <p class="lead">${rows.length ? `What you paid, divided by the times you've logged it. ${plural(rows.length, "piece")} with a price add up to ${money(total)}${worn ? `, about ${perWear(total / worn)} a wear overall` : ""}.`
+      : "Add what you paid on any piece (tap it in Closet, it's optional) and this shows what each one costs per wear. The more you wear it, the lower it goes."}</p>
+    ${rows.length ? `<div class="rows">${rows.map(x => { const it = item(x.code); return `<button class="prow" data-x="item" data-code="${esc(x.code)}"><span class="th" style="--fc:${fcOf(x.code)}">${img(it.photo, "", rawCls(it.photo))}</span>
+      <div class="t"><b>${esc(it.name)}</b><span>${x.cpw != null ? `${perWear(x.cpw)} a wear, ${plural(x.wears, "wear")}` : "Not worn yet"}, paid ${money(x.price)}</span></div></button>`; }).join("")}</div>` : ""}
+    ${rows.length && unpriced ? `<p class="fine">${plural(unpriced, "piece")} without a price.</p>` : ""}
+    <div class="sheet-actions"><button class="btn ghost" data-x="close">Close</button></div>`, sh => {
+    sh.onclick = e => { const b = e.target.closest("[data-x]"); if (!b) return; if (b.dataset.x === "close") return closeSheet(); if (b.dataset.x === "item") return itemSheet(b.dataset.code); };
+  });
+}
+// The price line in a piece's sheet.
+function priceLine(it) {
+  const p = +it.price; if (!(p > 0)) return "Optional. Add it to see what this costs per wear.";
+  const n = (S.log?.worn || []).filter(x => x.items.includes(it.code)).length;
+  return n ? `${perWear(p / n)} a wear so far, over ${plural(n, "wear")}.` : "Not worn yet. Each wear brings the cost per wear down.";
+}
+function parsePrice(v) {
+  const s = String(v || "").replace(/[$,\s]/g, ""); if (!s) return null;
+  const n = Number(s); return isFinite(n) && n >= 0 && n <= 100000 ? Math.round(n * 100) / 100 : NaN;
+}
+
+// The Closet's insight row.
+function smartsHtml() {
+  if (!insightsOk() || items().length < 3) return "";
+  return `<div class="smarts" role="group" aria-label="Closet tools"><button class="btn small ghost" data-act="next-buy">Next best buy</button>
+    <button class="btn small ghost" data-act="trip">Pack a trip</button><button class="btn small ghost" data-act="cpw">Cost per wear</button></div>`;
+}
+
+// Today's challenge: one small prompt a day that the closet can actually meet, with fits that meet it.
+let chal = {key: "", v: undefined};
+const chalSkip = () => { const c = ls("rail.chal"); return c && c.date === todayStr() ? c.skip || [] : []; };
+const chalKey = () => [todayStr(), dayStyle(), chalSkip().join(), items().length, wornSig(), S.laundry?.last_full || "", Object.keys(S.laundry?.washed || {}).length].join("|");
+function chalHtml() {
+  if (!insightsOk() || items().length < 4 || inSetup()) return "";
+  const k = chalKey();
+  if (chal.key !== k) { chal = {key: k, v: undefined}; setTimeout(computeChal, 80); }
+  return `<section class="chal" id="chal" aria-label="Today's challenge"${chal.v ? "" : " hidden"}>${chalInner()}</section>`;
+}
+async function computeChal() {
+  const k = chal.key;
+  let w = null; try { w = (await loadWx())?.wx || null; } catch {}
+  if (chal.key !== k) return;
+  let v = null;
+  try { v = RailInsights.challenge(railData(), {today: todayStr(), weather: w || WX_PRESETS.cool, style: dayStyle(), rules: engineRules(), weights: learnedWeights() || undefined, skip: chalSkip(), isDirty}); }
+  catch (e) { reportError("challenge: " + (e && e.message)); }
+  if (chal.key !== k) return;
+  chal.v = v;
+  const el = $("#chal"); if (el) { el.innerHTML = chalInner(); el.hidden = !v; }
+}
+function chalInner() {
+  const c = chal.v; if (!c) return "";
+  return `<p class="k">Today's challenge</p><h3>${esc(c.text)}</h3>
+    ${c.done ? `<p class="worn-badge">${ICON.check} Done today. Nice.</p>` : `<p>${esc(c.sub)}</p>
+    <div class="actions"><button class="btn small primary" data-act="chal-show">Show me</button><button class="btn small ghost" data-act="chal-skip">Another one</button></div>`}`;
+}
+function chalShow() {
+  const c = chal.v; if (!c) return;
+  const it = c.must && item(c.must);
+  suggestSheet({title: c.text, lead: c.sub, must: c.must || undefined, style: it ? styleFor(it) : undefined, challenge: c.id,
+    filter: c.must ? null : codes => RailInsights.meets(railData(), c.id, codes, {usual: c.usual})});
 }
 
 function pickItem(sh, slot, current, done) {
@@ -2651,6 +2902,9 @@ function itemSheet(code) {
       : manualDirty(code) ? `<p class="lead">In the hamper (you put it there).</p>`
         : lim ? `<p class="lead">${isDirty(code) ? `In the hamper after ${w} wear${w === 1 ? "" : "s"}.` : `${w} of ${lim} wears before the hamper.`}</p>` : ""}</div></div>
     ${dressy() || it.formality ? levelHtml(it) : ""}
+    ${["top", "bottom", "shoes", "layer"].includes(it.slot) && window.RailInsights ? `<div class="actions"><button class="btn primary" data-i="style">Style it</button><span class="fine" style="margin:0">See every good fit it makes</span></div>` : ""}
+    <div class="price"><label class="f">What you paid<input id="i-price" inputmode="decimal" autocomplete="off" placeholder="Optional, like 40" value="${+it.price > 0 ? esc(String(it.price)) : ""}"></label>
+      <p class="fine" id="i-cpw">${esc(priceLine(it))}</p></div>
     <div class="sheet-actions">${pool ? (used ? `<button class="btn" data-i="wash">Washed all pairs</button>` : "") : isDirty(code) || (lim && w) ? `<button class="btn" data-i="wash">Mark washed</button>` : ""}
       ${!pool && !isDirty(code) ? `<button class="btn" data-i="hamper">Put in hamper</button>` : ""}
       ${!pool && it.slot === "socks" ? `<button class="btn ghost" data-i="pool">I own several of these</button>` : ""}
@@ -2670,6 +2924,7 @@ function itemSheet(code) {
         }
         if (b.dataset.i === "recut") return recutItem(code, b);
         if (b.dataset.i === "pin") { const on = S.wardrobe?.fav === code; run("pinFav", {code: on ? null : code}); toast(on ? "Unpinned" : "Pinned to your profile. Friends see it there."); return closeSheet(); }
+        if (b.dataset.i === "style") return styleIt(code);
         if (b.dataset.i === "lvl") {
           const v = +b.dataset.v, g = levelGuess(it);
           run("setItem", {code, patch: {formality: v === g ? null : v}}); toast(`Dressiness ${v}, ${LEVELS[v - 1].toLowerCase()}`); return itemSheet(code);
@@ -2677,6 +2932,16 @@ function itemSheet(code) {
         if (b.dataset.i === "uncut") { run("setItem", {code, patch: {photo: it.photo_full, photo_cut: it.photo}}); toast("Showing the original photo"); return itemSheet(code); }
         if (b.dataset.i === "avoid") { run("setItem", {code, patch:{avoid: !it.avoid}}); toast(it.avoid ? "Hidden from fits" : "Back in rotation"); }
         closeSheet();
+      };
+      // the price saves when the field is left (or Done is tapped on the phone keyboard)
+      sh.onchange = e => {
+        if (e.target.id !== "i-price") return;
+        const v = parsePrice(e.target.value);
+        if (Number.isNaN(v)) { toast("Type a price like 40 or 39.99"); return; }
+        if ((+it.price > 0 ? +it.price : null) === v) return;
+        run("setItem", {code, patch: {price: v}});
+        const line = $("#i-cpw", sh); if (line) line.textContent = priceLine(item(code));
+        toast(v == null ? "Price cleared" : "Price saved");
       };
     });
 }
@@ -3328,6 +3593,13 @@ document.addEventListener("click", async e => {
     return run("setRules", {patch: Object.assign({[k]: v}, a.closest(".setup") ? {confirmed: false} : {})});
   }
   if (act === "build-with") return buildFit({items: [a.dataset.code]});
+  if (act === "style-it") return styleIt(a.dataset.code);
+  if (act === "next-buy") return nextBuySheet();
+  if (act === "trip") return tripSheet();
+  if (act === "cpw") return cpwSheet();
+  if (act === "chal-show") return chalShow();
+  if (act === "chal-skip") { const c = chal.v; if (c) ls("rail.chal", {date: todayStr(), skip: chalSkip().concat([c.id])}); return render(); }
+  if (act === "show-forgotten") { closetFilter = "forgotten"; tab = "closet"; render(); scrollTo(0, 0); return; }
   if (act === "item") return itemSheet(a.dataset.code);
   if (act === "add-item") return addItemSheet();
   if (act === "add-bunch") return batchStart();
