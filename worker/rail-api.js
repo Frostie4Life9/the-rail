@@ -37,6 +37,7 @@
      POST   /report {kind, text, ctx}     anyone signed in: a problem ('report'), an idea ('idea') or an app error ('error')
      GET    /reports                      owner: -> {reports:[...], usage:{accounts, photo_mb}}
      DELETE /reports?id=                  owner: clears one (no id: clears all)
+     /profile, /friends, /u/<handle>, /shares   profiles and friends: see "profiles and friends" near the end
 
    Variables: GOOGLE_CLIENT_ID (comma list: the app's current client first; older ones keep working during a switch), OWNER_EMAIL, OWNER_REPO, ALLOW_ORIGINS (comma list), MAX_ACCOUNTS, PHOTO_MB_TOTAL. Secrets: SECRET, GH_TOKEN (optional).
    Binding: DB (D1). */
@@ -105,7 +106,8 @@ async function init(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, label TEXT NOT NULL, max INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL, off INTEGER NOT NULL DEFAULT 0)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS joins (uid TEXT PRIMARY KEY, code TEXT NOT NULL, at INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS backup_blobs (k TEXT PRIMARY KEY, sha TEXT NOT NULL, at INTEGER NOT NULL)'),
-    env.DB.prepare('CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, email TEXT, kind TEXT NOT NULL, text TEXT NOT NULL, ctx TEXT NOT NULL, at INTEGER NOT NULL)')
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, email TEXT, kind TEXT NOT NULL, text TEXT NOT NULL, ctx TEXT NOT NULL, at INTEGER NOT NULL)'),
+    ...SOCIAL_TABLES.map(t => env.DB.prepare(t))
   ]);
   ready = true;
 }
@@ -137,7 +139,8 @@ async function route(request, env) {
         env.DB.prepare('DELETE FROM files WHERE uid = ?1').bind(me.uid),
         env.DB.prepare('DELETE FROM photos WHERE uid = ?1').bind(me.uid),
         env.DB.prepare('DELETE FROM joins WHERE uid = ?1').bind(me.uid),
-        env.DB.prepare('DELETE FROM users WHERE uid = ?1').bind(me.uid)
+        env.DB.prepare('DELETE FROM users WHERE uid = ?1').bind(me.uid),
+        ...socialDeleteSteps(env, me.uid)
       ]);
       return json({ ok: true });
     }
@@ -206,6 +209,8 @@ async function route(request, env) {
     }
     return json({ error: 'method not allowed' }, 405);
   }
+
+  if (/^\/(profile|friends|u|shares)(\/|$)/.test(p)) { const r = await social(request, env, me, url, p); if (r) return r; }
 
   if (p === '/report' && M === 'POST') {
     const { j, err } = await body(request, 16384); if (err) return err;
@@ -286,7 +291,7 @@ async function usage(env) {
    night's snapshot in one tree + commit + branch update. Photos and files are referenced by their blob, so a snapshot
    costs a few requests no matter how big the closets get.
 
-   Layout of a snapshot: db/<table>.json (users, invites, codes, joins, reports, files, photos: rows; files/photos rows
+   Layout of a snapshot: db/<table>.json (users, invites, codes, joins, reports, profiles, friend_reqs, friends, blocks, shares, files, photos: rows; files/photos rows
    without their contents), files/<uid>/<path>, photos/<uid>/<path>, README.md. Not included: kv (holds the sealed
    GitHub token), rl, backup_blobs. Restore: worker/restore.mjs turns a checkout into SQL for `wrangler d1 execute`. */
 const BACKUP_DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -331,6 +336,11 @@ async function backupStep(env, now = new Date(), { force = false } = {}) {
     codes: await rows('SELECT code, label, max, used, made, off FROM codes ORDER BY code'),
     joins: await rows('SELECT uid, code, at FROM joins ORDER BY uid'),
     reports: await rows('SELECT id, uid, email, kind, text, ctx, at FROM reports ORDER BY id'),
+    profiles: await rows('SELECT uid, handle, name, bio, styles, palette, fav, pic, gpic, avatar, link, at FROM profiles ORDER BY uid'),
+    friend_reqs: await rows('SELECT src, dst, at FROM friend_reqs ORDER BY src, dst'),
+    friends: await rows('SELECT a, b, at FROM friends ORDER BY a, b'),
+    blocks: await rows('SELECT src, dst, at FROM blocks ORDER BY src, dst'),
+    shares: await rows('SELECT id, uid, at, fit FROM shares ORDER BY id'),
     files: files.filter(f => f.blob).map(({ uid, path, sha, at }) => ({ uid, path, sha, at })),
     photos: photos.filter(p => p.blob).map(({ uid, path, size, at }) => ({ uid, path, size, at })),
   };
@@ -400,6 +410,7 @@ async function signIn(request, env) {
   }
   u.owner = isOwner(env, u.email);
   u.gh = u.owner && !!(await ghToken(env));
+  try { await ensureProfile(env, u, pay.picture); } catch (e) { console.error('rail-api profile', e && e.message); }   // a profile problem never blocks sign-in
   return json({ token: await makeToken(env, u.uid), me: meOut(u, env) });
 }
 const isOwner = (env, email) => !!email && cleanEmail(env.OWNER_EMAIL) === cleanEmail(email);
@@ -565,4 +576,344 @@ async function ownerRepo(request, env, path, kind) {
     return json({ sha: (await r.json()).content.sha });
   }
   return json({ error: 'method not allowed' }, 405);
+}
+
+/* ---------------- profiles and friends ----------------
+   Everyone signed in has a profile: a display name (their Google first name to start), a handle (@sky), a photo (their
+   Google picture, one they upload, or none), a short style line, the styles they dress for, a palette strip (colour
+   weights from their closet, never piece counts) and an optional favourite piece. Profiles are friends-only: to anyone
+   who isn't a friend, a profile doesn't exist (404, same as a handle nobody has). Email is never part of any of it.
+
+   Friends are mutual. A request goes by handle or by a friend link (…/the-rail/?friend=<link>; the link can be reset),
+   and nothing connects until the other person accepts. If both ask each other, that's a yes from both. Remove is one
+   call. Block removes the friendship and any requests both ways and makes later requests from them vanish (they're told
+   "sent", so a block isn't announced); "block and report" also files a report for the owner.
+
+   Shared fits: a snapshot the person chose to post to friends (look name, date, note, pieces with name, colour and photo
+   path). A friend can load a piece photo only if one of that person's shares, or their favourite piece, names it.
+
+   Routes:
+     GET    /profile                        -> {profile, link}     (made on first sign-in; older accounts on first GET)
+     PUT    /profile {name?, handle?, bio?, styles?, palette?, fav?, pic?}   409 {error:'taken'} for a handle in use
+     PUT    /profile/photo {content}        a JPEG up to 300 KB; DELETE /profile/photo goes back to Google's picture
+     POST   /profile/link                   a new friend link; the old one stops working
+     GET    /friends                        -> {friends, incoming, outgoing, blocked}
+     POST   /friends/request {handle | link} -> {state: 'sent' | 'friends', handle}
+     POST   /friends/accept|decline|cancel|remove|unblock {handle}
+     POST   /friends/block {handle, report?, why?}
+     GET    /u/<handle>                     friends and self only -> {profile, shares}
+     GET    /u/<handle>/avatar              their uploaded photo: friends, self, or someone who asked you to be friends
+     GET    /u/<handle>/photo?p=<path>      a piece photo named by one of their shares or their favourite
+     POST   /shares {fit}                   -> {id}   (the newest 60 are kept)
+     DELETE /shares?id=                                                                                       */
+const HANDLE_RE = /^[a-z][a-z0-9_.]{2,19}$/;
+const HANDLE_RESERVED = new Set(['admin', 'administrator', 'rail', 'therail', 'the.rail', 'support', 'help', 'owner', 'official', 'staff',
+  'mod', 'moderator', 'system', 'null', 'undefined', 'anonymous', 'everyone', 'friends', 'settings', 'profile']);
+const STYLE_KEYS = ['casual', 'smart', 'bizcas', 'business'];
+const SLOT_KEYS = ['layer', 'top', 'bottom', 'shoes', 'socks', 'cap', 'tie', 'belt'];
+const SHARE_PHOTO_RE = /^(photos\/items\/[A-Za-z0-9._-]{1,80}\.(jpg|png|webp)|tiles\/[A-Za-z0-9._-]{1,80}\.(jpg|png|webp))$/;
+const AVATAR_PATH_RE = /^photos\/profile\/[a-z0-9]{12}\.jpg$/;
+const GPIC_RE = /^https:\/\/lh\d\.googleusercontent\.com\/[A-Za-z0-9_\-\/=.~%+]{10,600}$/;
+const FRIENDS_MAX = 300, OUTGOING_MAX = 50, SHARES_MAX = 60, AVATAR_MAX = 300 * 1024;
+const SOCIAL_TABLES = [
+  'CREATE TABLE IF NOT EXISTS profiles (uid TEXT PRIMARY KEY, handle TEXT UNIQUE NOT NULL, name TEXT NOT NULL, bio TEXT NOT NULL, styles TEXT NOT NULL, palette TEXT NOT NULL, fav TEXT, pic TEXT NOT NULL, gpic TEXT, avatar TEXT, link TEXT UNIQUE NOT NULL, at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS friend_reqs (src TEXT NOT NULL, dst TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (src, dst))',
+  'CREATE TABLE IF NOT EXISTS friends (a TEXT NOT NULL, b TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (a, b))',
+  'CREATE TABLE IF NOT EXISTS blocks (src TEXT NOT NULL, dst TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (src, dst))',
+  'CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, uid TEXT NOT NULL, at INTEGER NOT NULL, fit TEXT NOT NULL)',
+];
+const rid = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => 'abcdefghijkmnopqrstuvwxyz23456789'[b % 33]).join('');
+const cleanText = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const cleanHandle = s => String(s || '').trim().replace(/^@+/, '').toLowerCase();
+const hexOk = h => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h);
+const parse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch { return d; } };
+
+/* A piece as friends see it: name, colour, swatch, slot, photo path. Nothing else of the closet leaves. */
+function cleanPiece(o) {
+  if (!o || typeof o !== 'object') return null;
+  const name = cleanText(o.name, 60); if (!name) return null;
+  const p = { name, colour: cleanText(o.colour, 40) };
+  if (hexOk(o.hex)) p.hex = o.hex.toLowerCase();
+  if (SLOT_KEYS.includes(o.slot)) p.slot = o.slot;
+  if (typeof o.type === 'string' && /^[a-z]{2,16}$/.test(o.type)) p.type = o.type;
+  if (typeof o.photo === 'string' && SHARE_PHOTO_RE.test(o.photo)) p.photo = o.photo;
+  return p;
+}
+function cleanFit(o) {
+  if (!o || typeof o !== 'object') return null;
+  const pieces = (Array.isArray(o.pieces) ? o.pieces : []).slice(0, 14).map(cleanPiece).filter(Boolean);
+  if (!pieces.length) return null;
+  const f = { name: cleanText(o.name, 60) || 'A fit', pieces };
+  if (typeof o.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.date)) f.date = o.date;
+  const note = cleanText(o.note, 280); if (note) f.note = note;
+  if (STYLE_KEYS.includes(o.style)) f.style = o.style;
+  return f;
+}
+function cleanPalette(a) {
+  return (Array.isArray(a) ? a : []).slice(0, 12).filter(c => c && hexOk(c.h))
+    .map(c => ({ h: c.h.toLowerCase(), w: Math.max(1, Math.min(100, Math.round(Number(c.w) || 1))), n: cleanText(c.n, 24) }));
+}
+
+async function ensureProfile(env, u, gpic) {
+  let p = await env.DB.prepare('SELECT * FROM profiles WHERE uid = ?1').bind(u.uid).first();
+  if (p) {
+    if (gpic && GPIC_RE.test(gpic) && p.gpic !== gpic) { await env.DB.prepare('UPDATE profiles SET gpic = ?2 WHERE uid = ?1').bind(u.uid, gpic).run(); p.gpic = gpic; }
+    return p;
+  }
+  let base = String(u.name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+  if (!/^[a-z]/.test(base)) base = 'rail' + base;
+  base = base.slice(0, 14); if (base.length < 3) base = (base + 'rail').slice(0, 6);
+  for (let i = 0; i < 8; i++) {
+    const handle = i === 0 && !HANDLE_RESERVED.has(base) ? base : base + String(Math.floor(Math.random() * (i < 4 ? 900 : 90000)) + (i < 4 ? 100 : 10000));
+    try {
+      await env.DB.prepare("INSERT INTO profiles (uid, handle, name, bio, styles, palette, fav, pic, gpic, avatar, link, at) VALUES (?1, ?2, ?3, '', '[]', '[]', NULL, 'google', ?4, NULL, ?5, ?6)")
+        .bind(u.uid, handle, cleanName(u.name) || handle, gpic && GPIC_RE.test(gpic) ? gpic : null, rid(10), Date.now()).run();
+      return await env.DB.prepare('SELECT * FROM profiles WHERE uid = ?1').bind(u.uid).first();
+    } catch (e) {
+      const again = await env.DB.prepare('SELECT * FROM profiles WHERE uid = ?1').bind(u.uid).first();
+      if (again) return again;   // made by a request running alongside this one
+    }
+  }
+  throw new Error('could not pick a handle');
+}
+/* the photo to show: Google's picture URL, our own avatar route, or nothing (the app draws initials) */
+const picOut = p => p.pic === 'own' && p.avatar ? { avatar: p.avatar.slice(15, 27) } : p.pic === 'google' && p.gpic ? { gpic: p.gpic } : {};
+const cardOut = p => ({ handle: p.handle, name: p.name, ...picOut(p) });
+function profileOut(p) {
+  return { handle: p.handle, name: p.name, bio: p.bio, styles: parse(p.styles, []), palette: parse(p.palette, []), fav: parse(p.fav, null), pic: p.pic, ...picOut(p), hasGoogle: !!p.gpic };
+}
+async function relation(env, me, other) {
+  if (me === other) return 'self';
+  const r = await env.DB.prepare(`SELECT
+      EXISTS(SELECT 1 FROM friends WHERE a = ?1 AND b = ?2) AS f,
+      EXISTS(SELECT 1 FROM blocks WHERE (src = ?1 AND dst = ?2) OR (src = ?2 AND dst = ?1)) AS bl,
+      EXISTS(SELECT 1 FROM friend_reqs WHERE src = ?2 AND dst = ?1) AS inc,
+      EXISTS(SELECT 1 FROM friend_reqs WHERE src = ?1 AND dst = ?2) AS out`).bind(me, other).first();
+  return r.bl ? 'blocked' : r.f ? 'friends' : r.inc ? 'incoming' : r.out ? 'outgoing' : 'none';
+}
+const byHandle = (env, h) => HANDLE_RE.test(h) ? env.DB.prepare('SELECT p.*, u.email FROM profiles p JOIN users u ON u.uid = p.uid WHERE p.handle = ?1').bind(h).first() : null;
+function unfriendSteps(env, a, b) {
+  return [
+    env.DB.prepare('DELETE FROM friends WHERE (a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1)').bind(a, b),
+    env.DB.prepare('DELETE FROM friend_reqs WHERE (src = ?1 AND dst = ?2) OR (src = ?2 AND dst = ?1)').bind(a, b),
+  ];
+}
+function befriendSteps(env, a, b) {
+  const now = Date.now();
+  return [
+    env.DB.prepare('DELETE FROM friend_reqs WHERE (src = ?1 AND dst = ?2) OR (src = ?2 AND dst = ?1)').bind(a, b),
+    env.DB.prepare('INSERT OR IGNORE INTO friends (a, b, at) VALUES (?1, ?2, ?3)').bind(a, b, now),
+    env.DB.prepare('INSERT OR IGNORE INTO friends (a, b, at) VALUES (?2, ?1, ?3)').bind(a, b, now),
+  ];
+}
+function socialDeleteSteps(env, uid) {
+  return [
+    env.DB.prepare('DELETE FROM profiles WHERE uid = ?1').bind(uid),
+    env.DB.prepare('DELETE FROM friends WHERE a = ?1 OR b = ?1').bind(uid),
+    env.DB.prepare('DELETE FROM friend_reqs WHERE src = ?1 OR dst = ?1').bind(uid),
+    env.DB.prepare('DELETE FROM blocks WHERE src = ?1 OR dst = ?1').bind(uid),
+    env.DB.prepare('DELETE FROM shares WHERE uid = ?1').bind(uid),
+  ];
+}
+/* a piece photo of someone else's, by path: from D1, or from the owner's repo when his closet lives there */
+async function theirPhoto(env, t, path) {
+  if (isOwner(env, t.email) && await ghToken(env) && !path.startsWith('photos/profile/')) {
+    const r = await ghFetch(env, await ghToken(env), path, { raw: true });
+    if (!r.ok) return json({ error: 'not found' }, 404);
+    return new Response(r.body, { headers: { 'content-type': typeOf(path), 'cache-control': 'private, max-age=86400' } });
+  }
+  const r = await env.DB.prepare('SELECT bytes FROM photos WHERE uid = ?1 AND path = ?2').bind(t.uid, path).first();
+  if (!r) return json({ error: 'not found' }, 404);
+  return new Response(new Uint8Array(r.bytes), { headers: { 'content-type': typeOf(path), 'cache-control': 'private, max-age=86400' } });
+}
+
+async function social(request, env, me, url, p) {
+  const M = request.method;
+  const mine = () => ensureProfile(env, me);
+
+  if (p === '/profile') {
+    if (M === 'GET') { const pr = await mine(); return json({ profile: profileOut(pr), link: pr.link }); }
+    if (M !== 'PUT') return json({ error: 'method not allowed' }, 405);
+    const pr = await mine();
+    const { j, err } = await body(request, 16384); if (err) return err;
+    const set = {};
+    if ('name' in j) { const n = cleanName(j.name); if (!n) return json({ error: 'your name can\'t be empty' }, 400); set.name = n; }
+    if ('bio' in j) set.bio = cleanText(j.bio, 80);
+    if ('styles' in j) set.styles = JSON.stringify(STYLE_KEYS.filter(k => (Array.isArray(j.styles) ? j.styles : []).includes(k)));
+    if ('palette' in j) set.palette = JSON.stringify(cleanPalette(j.palette));
+    if ('fav' in j) { const f = j.fav === null ? null : cleanPiece(j.fav); if (j.fav !== null && !f) return json({ error: 'that piece can\'t be pinned' }, 400); set.fav = f ? JSON.stringify(f) : null; }
+    if ('pic' in j) {
+      if (!['google', 'own', 'none'].includes(j.pic)) return json({ error: 'bad photo choice' }, 400);
+      if (j.pic === 'own' && !pr.avatar) return json({ error: 'upload a photo first' }, 400);
+      set.pic = j.pic;
+    }
+    if ('handle' in j) {
+      const h = cleanHandle(j.handle);
+      if (h !== pr.handle) {
+        if (!HANDLE_RE.test(h)) return json({ error: 'Handles are 3 to 20 letters, numbers, dots or underscores, starting with a letter' }, 400);
+        if (HANDLE_RESERVED.has(h)) return json({ error: 'taken' }, 409);
+        if (!(await limit(env, 'handle:' + me.uid, 10, 86400))) return json({ error: 'too many handle changes today' }, 429);
+        const other = await env.DB.prepare('SELECT uid FROM profiles WHERE handle = ?1').bind(h).first();
+        if (other) return json({ error: 'taken' }, 409);
+        set.handle = h;
+      }
+    }
+    const keys = Object.keys(set);
+    if (keys.length) {
+      try { await env.DB.prepare(`UPDATE profiles SET ${keys.map((k, i) => `${k} = ?${i + 2}`).join(', ')}, at = ?${keys.length + 2} WHERE uid = ?1`).bind(me.uid, ...keys.map(k => set[k]), Date.now()).run(); }
+      catch { return json({ error: 'taken' }, 409); }   // a handle claimed between the check and the write
+    }
+    const out = await mine();
+    return json({ profile: profileOut(out), link: out.link });
+  }
+
+  if (p === '/profile/photo') {
+    const pr = await mine();
+    if (M === 'PUT') {
+      if (!(await limit(env, 'avatar:' + me.uid, 20, 3600))) return json({ error: 'too many tries, try again later' }, 429);
+      const { j, err } = await body(request, Math.ceil(AVATAR_MAX * 4 / 3) + 1024); if (err) return err;
+      const bytes = fromB64(j.content);
+      if (!bytes || bytes.length > AVATAR_MAX) return json({ error: 'photo is too large' }, 413);
+      if (!(bytes[0] === 0xFF && bytes[1] === 0xD8)) return json({ error: 'that isn\'t a JPEG' }, 400);
+      const path = 'photos/profile/' + rid(12) + '.jpg';
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM photos WHERE uid = ?1 AND path LIKE \'photos/profile/%\'').bind(me.uid),
+        env.DB.prepare('INSERT INTO photos (uid, path, bytes, size, at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(me.uid, path, bytes, bytes.length, Date.now()),
+        env.DB.prepare("UPDATE profiles SET avatar = ?2, pic = 'own', at = ?3 WHERE uid = ?1").bind(me.uid, path, Date.now()),
+      ]);
+      return json({ profile: profileOut(await mine()) });
+    }
+    if (M === 'DELETE') {
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM photos WHERE uid = ?1 AND path LIKE \'photos/profile/%\'').bind(me.uid),
+        env.DB.prepare('UPDATE profiles SET avatar = NULL, pic = ?2, at = ?3 WHERE uid = ?1').bind(me.uid, pr.gpic ? 'google' : 'none', Date.now()),
+      ]);
+      return json({ profile: profileOut(await mine()) });
+    }
+    return json({ error: 'method not allowed' }, 405);
+  }
+
+  if (p === '/profile/link' && M === 'POST') {
+    await mine();
+    const link = rid(10);
+    await env.DB.prepare('UPDATE profiles SET link = ?2 WHERE uid = ?1').bind(me.uid, link).run();
+    return json({ link });
+  }
+
+  if (p === '/friends' && M === 'GET') {
+    await mine();
+    const list = async (sql) => ((await env.DB.prepare(sql).bind(me.uid).all()).results || []);
+    const friends = (await list('SELECT p.*, f.at AS since FROM friends f JOIN profiles p ON p.uid = f.b WHERE f.a = ?1 ORDER BY p.name COLLATE NOCASE'))
+      .map(r => ({ ...cardOut(r), bio: r.bio, since: r.since }));
+    const incoming = (await list('SELECT p.*, r.at AS asked FROM friend_reqs r JOIN profiles p ON p.uid = r.src WHERE r.dst = ?1 ORDER BY r.at DESC')).map(r => ({ ...cardOut(r), asked: r.asked }));
+    // someone you asked: just the handle you typed (or the link's), until they say yes
+    const outgoing = (await list('SELECT p.handle, r.at AS asked FROM friend_reqs r JOIN profiles p ON p.uid = r.dst WHERE r.src = ?1 ORDER BY r.at DESC')).map(r => ({ handle: r.handle, asked: r.asked }));
+    const blocked = (await list('SELECT p.handle, p.name FROM blocks b JOIN profiles p ON p.uid = b.dst WHERE b.src = ?1 ORDER BY b.at DESC')).map(r => ({ handle: r.handle, name: r.name }));
+    return json({ friends, incoming, outgoing, blocked });
+  }
+
+  const fm = /^\/friends\/(request|accept|decline|cancel|remove|block|unblock)$/.exec(p);
+  if (fm && M === 'POST') {
+    const act = fm[1];
+    if (!(await limit(env, 'friends:' + me.uid, act === 'request' ? 40 : 120, 3600))) return json({ error: 'too many tries, try again later' }, 429);
+    const { j, err } = await body(request, 4096); if (err) return err;
+    const pr = await mine();
+    let t;
+    if (act === 'request' && j.link) {
+      const link = String(j.link).replace(/[^a-z0-9]/g, '').slice(0, 20);
+      t = link.length === 10 ? await env.DB.prepare('SELECT p.*, u.email FROM profiles p JOIN users u ON u.uid = p.uid WHERE p.link = ?1').bind(link).first() : null;
+      if (!t) return json({ error: 'That friend link has been turned off. Ask for a new one.' }, 404);
+    } else {
+      t = await byHandle(env, cleanHandle(j.handle));
+      if (!t) return json({ error: 'No one has that handle. Check the spelling.' }, 404);
+    }
+    if (t.uid === me.uid) return json({ error: act === 'request' ? "That's your own handle." : "That's you." }, 400);
+    const rel = await relation(env, me.uid, t.uid);
+    const out = extra => json({ ok: true, handle: t.handle, ...extra });
+    if (act === 'request') {
+      // a block is never announced: the request looks sent and goes nowhere
+      if (rel === 'blocked') {
+        const iBlocked = await env.DB.prepare('SELECT 1 FROM blocks WHERE src = ?1 AND dst = ?2').bind(me.uid, t.uid).first();
+        return iBlocked ? json({ error: "You've blocked them. Unblock them in Friends first." }, 400) : out({ state: 'sent' });
+      }
+      if (rel === 'friends') return out({ state: 'friends', name: t.name });
+      if (rel === 'outgoing') return out({ state: 'sent' });
+      const n = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM friends WHERE a = ?1) AS f, (SELECT COUNT(*) FROM friend_reqs WHERE src = ?1) AS o').bind(me.uid).first();
+      if (n.f >= FRIENDS_MAX) return json({ error: 'You have as many friends as The Rail allows for now' }, 400);
+      if (rel === 'incoming') { await env.DB.batch(befriendSteps(env, me.uid, t.uid)); return out({ state: 'friends', name: t.name }); }
+      if (n.o >= OUTGOING_MAX) return json({ error: 'You have a lot of requests waiting. Cancel a few first.' }, 400);
+      await env.DB.prepare('INSERT OR IGNORE INTO friend_reqs (src, dst, at) VALUES (?1, ?2, ?3)').bind(me.uid, t.uid, Date.now()).run();
+      return out({ state: 'sent' });
+    }
+    if (act === 'accept') {
+      if (rel === 'friends') return out({ state: 'friends' });
+      if (rel !== 'incoming') return json({ error: 'That request is gone' }, 404);
+      await env.DB.batch(befriendSteps(env, me.uid, t.uid));
+      return out({ state: 'friends' });
+    }
+    if (act === 'decline') { await env.DB.prepare('DELETE FROM friend_reqs WHERE src = ?2 AND dst = ?1').bind(me.uid, t.uid).run(); return out({ state: 'none' }); }
+    if (act === 'cancel') { await env.DB.prepare('DELETE FROM friend_reqs WHERE src = ?1 AND dst = ?2').bind(me.uid, t.uid).run(); return out({ state: 'none' }); }
+    if (act === 'remove') { await env.DB.batch(unfriendSteps(env, me.uid, t.uid)); return out({ state: 'none' }); }
+    if (act === 'unblock') { await env.DB.prepare('DELETE FROM blocks WHERE src = ?1 AND dst = ?2').bind(me.uid, t.uid).run(); return out({ state: 'none' }); }
+    if (act === 'block') {
+      const steps = [...unfriendSteps(env, me.uid, t.uid), env.DB.prepare('INSERT OR IGNORE INTO blocks (src, dst, at) VALUES (?1, ?2, ?3)').bind(me.uid, t.uid, Date.now())];
+      if (j.report) {
+        const why = cleanText(j.why, 1000);
+        steps.push(env.DB.prepare("INSERT INTO reports (uid, email, kind, text, ctx, at) VALUES (?1, ?2, 'report', ?3, ?4, ?5)")
+          .bind(me.uid, me.email, `Blocked and reported @${t.handle} (${t.name}, ${t.email})${why ? ': ' + why : ''}`, JSON.stringify({ about: t.handle, from: 'Friends' }), Date.now()));
+      }
+      await env.DB.batch(steps);
+      return out({ state: 'blocked' });
+    }
+  }
+
+  const um = /^\/u\/([^/]+)(?:\/(avatar|photo))?$/.exec(p);
+  if (um && M === 'GET') {
+    const t = await byHandle(env, cleanHandle(decodeURIComponent(um[1])));
+    const nope = json({ error: 'not found' }, 404);
+    if (!t) return nope;
+    const rel = await relation(env, me.uid, t.uid);
+    if (um[2] === 'avatar') {
+      if (!['self', 'friends', 'incoming'].includes(rel) || !t.avatar) return nope;
+      const r = await env.DB.prepare('SELECT bytes FROM photos WHERE uid = ?1 AND path = ?2').bind(t.uid, t.avatar).first();
+      return r ? new Response(new Uint8Array(r.bytes), { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400' } }) : nope;
+    }
+    if (rel !== 'self' && rel !== 'friends') return nope;
+    const shares = ((await env.DB.prepare('SELECT id, at, fit FROM shares WHERE uid = ?1 ORDER BY at DESC').bind(t.uid).all()).results || []).map(s => ({ id: s.id, at: s.at, fit: parse(s.fit, null) })).filter(s => s.fit);
+    if (um[2] === 'photo') {
+      const path = String(url.searchParams.get('p') || '');
+      if (!SHARE_PHOTO_RE.test(path) || path.startsWith('tiles/')) return nope;
+      const fav = parse(t.fav, null);
+      const named = (fav && fav.photo === path) || shares.some(s => s.fit.pieces.some(x => x.photo === path));
+      return named ? theirPhoto(env, t, path) : nope;
+    }
+    const since = rel === 'friends' ? (await env.DB.prepare('SELECT at FROM friends WHERE a = ?1 AND b = ?2').bind(me.uid, t.uid).first()).at : null;
+    return json({ profile: profileOut(t), shares, rel, since });
+  }
+
+  if (p === '/shares') {
+    if (M === 'POST') {
+      if (!(await limit(env, 'share:' + me.uid, 60, 3600))) return json({ error: 'too many shares, try again later' }, 429);
+      const { j, err } = await body(request, 32768); if (err) return err;
+      const fit = cleanFit(j.fit);
+      if (!fit) return json({ error: 'that fit has no pieces to share' }, 400);
+      await mine();
+      const id = rid(12), text = JSON.stringify(fit);
+      // the same look shared twice (same name, date and pieces) replaces the first
+      const dup = ((await env.DB.prepare('SELECT id, fit FROM shares WHERE uid = ?1').bind(me.uid).all()).results || [])
+        .find(s => { const f = parse(s.fit, {}); return f.name === fit.name && f.date === fit.date && JSON.stringify((f.pieces || []).map(x => x.name)) === JSON.stringify(fit.pieces.map(x => x.name)); });
+      await env.DB.batch([
+        ...(dup ? [env.DB.prepare('DELETE FROM shares WHERE id = ?1').bind(dup.id)] : []),
+        env.DB.prepare('INSERT INTO shares (id, uid, at, fit) VALUES (?1, ?2, ?3, ?4)').bind(id, me.uid, Date.now(), text),
+        env.DB.prepare('DELETE FROM shares WHERE uid = ?1 AND id NOT IN (SELECT id FROM shares WHERE uid = ?1 ORDER BY at DESC LIMIT ?2)').bind(me.uid, SHARES_MAX),
+      ]);
+      return json({ ok: true, id });
+    }
+    if (M === 'DELETE') {
+      await env.DB.prepare('DELETE FROM shares WHERE uid = ?1 AND id = ?2').bind(me.uid, String(url.searchParams.get('id') || '')).run();
+      return json({ ok: true });
+    }
+    return json({ error: 'method not allowed' }, 405);
+  }
+  return null;
 }

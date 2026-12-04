@@ -105,6 +105,19 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   name, date, piece names, "the rail" mark) and hands it to the Web Share sheet (files), or downloads it where there's none.
   Client only: no server record, no public link. The card is made before the Share tap because iOS refuses a share that
   starts long after the tap. Test: `node test/share.mjs <data> <out> [fonts-dir]`.
+- Profiles and friends (since 2026.12.04-m): every account gets a profile at sign-in (`ensureProfile` in the Worker: Google
+  first name, Google picture URL, a handle made from the name). Worker section "profiles and friends" at the end of
+  rail-api.js; tables profiles, friend_reqs, friends (both directions stored), blocks, shares (all in the nightly backup and
+  restore.mjs). Friends-only: `/u/<handle>` 404s for anyone not self/friend; a piece photo of someone else's loads through
+  `/u/<handle>/photo?p=` only if one of their shares or their favourite names it; their uploaded avatar also shows to someone
+  they asked. Requests by handle or friend link (`?friend=<10 chars>`, kept in `cfg.friendLink` until signed in; reset via
+  POST /profile/link); crossed requests auto-accept; block is silent to the blocked person, "block and report" adds a report.
+  App: people button (`headBtns()`, class `hbtn`, never `gear`) opens `tab="me"` (`viewMe`), a friend is `tab="friend"`
+  (`viewFriend`). State in `SO`; friends' pieces become `~` codes in `SNAP` so `item()`/`layPlace()`/`fcStyle()` draw them;
+  `u:<handle>:<path>` photo paths load via the Worker and are never put in Cache Storage. Styles, colour strip
+  (`myPalette()`, weights not counts) and the pinned piece (`wardrobe.fav`, op `pinFav`) are pushed by `publishBits()` when
+  they change. "Post to my profile" is in the share sheet. Email never appears in any profile response. Tests:
+  `node test/social.mjs` (Worker access rules) and `node test/friends.mjs <out>` (two phones in Playwright).
 - Every change in the app is a named op (`OPS` in index.html) that is applied locally, queued, then
   re-applied to a fresh copy of the file and written with its sha — keep ops deterministic and replayable.
 - The daily "Morning fit sheet" scheduled task writes today's plan into fit-log.json via tools/rail.py.

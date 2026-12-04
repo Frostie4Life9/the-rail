@@ -5,7 +5,7 @@
 //   for f in restore-sql/*.sql; do npx wrangler d1 execute rail --remote --file "$f"; done
 //
 // The first file creates any missing tables and empties the backed-up ones (users, invites, codes, joins, reports,
-// files, photos), so the database ends up exactly as it was that night. kv (the sealed GitHub token: the owner signs in
+// profiles, friend_reqs, friends, blocks, shares, files, photos), so the database ends up exactly as it was that night. kv (the sealed GitHub token: the owner signs in
 // once with the token form again), rl and backup_blobs are not in the backup and are left alone, except backup_blobs is
 // cleared so the next night re-checks every photo. Try it on a scratch database first: --database-name of a copy.
 import fs from "node:fs";
@@ -25,11 +25,15 @@ const flush = () => { if (!buf.length) return; fs.writeFileSync(path.join(out, S
 const emit = s => { if (size + s.length > LIMIT) flush(); buf.push(s); size += s.length + 1; };
 
 creates.forEach(emit);
-for (const t of ["users", "invites", "codes", "joins", "reports", "files", "photos", "backup_blobs"]) emit(`DELETE FROM ${t};`);
+for (const t of ["users", "invites", "codes", "joins", "reports", "profiles", "friend_reqs", "friends", "blocks", "shares", "files", "photos", "backup_blobs"]) emit(`DELETE FROM ${t};`);
 const cols = { users: ["uid", "sub", "email", "name", "made", "seen"], invites: ["email", "made", "used"], codes: ["code", "label", "max", "used", "made", "off"],
-  joins: ["uid", "code", "at"], reports: ["id", "uid", "email", "kind", "text", "ctx", "at"] };
+  joins: ["uid", "code", "at"], reports: ["id", "uid", "email", "kind", "text", "ctx", "at"],
+  // profiles and friends (since 2026.12.04); a backup from before then has no files for them and restores none
+  profiles: ["uid", "handle", "name", "bio", "styles", "palette", "fav", "pic", "gpic", "avatar", "link", "at"],
+  friend_reqs: ["src", "dst", "at"], friends: ["a", "b", "at"], blocks: ["src", "dst", "at"], shares: ["id", "uid", "at", "fit"] };
 const counts = {};
 for (const [t, cs] of Object.entries(cols)) {
+  if (!fs.existsSync(path.join(src, "db", t + ".json"))) continue;
   const rows = read(t); counts[t] = rows.length;
   for (const r of rows) emit(`INSERT INTO ${t} (${cs.join(", ")}) VALUES (${cs.map(c => q(r[c])).join(", ")});`);
 }

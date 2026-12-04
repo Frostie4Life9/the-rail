@@ -392,7 +392,7 @@ label.f textarea{min-height:60px;resize:vertical}
 .toast.on{opacity:1}
 .err{color:var(--danger);font-size:14px;margin-top:10px}
 .settings p{color:var(--muted);font-size:15px;margin-top:10px;max-width:60ch}
-.settings .rl{margin-top:18px;margin-bottom:8px;font-weight:700;color:var(--text);font-size:14.5px}
+.sheet .rl,.settings .rl{margin-top:18px;margin-bottom:8px;font-weight:700;color:var(--text);font-size:14.5px}
 .settings .filters{flex-wrap:wrap}
 .settings code{background:var(--raised);padding:1px 5px;border-radius:4px;font-size:14px}
 .ver{color:var(--muted);font-size:13px;margin-top:28px}
@@ -415,6 +415,57 @@ label.f textarea{min-height:60px;resize:vertical}
 .inv .t{flex:1;min-width:0;display:grid}
 .inv .t b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inv .t span{color:var(--muted);font-size:13px}
+/* profiles and friends */
+.hbtn{position:relative;width:40px;height:40px;border-radius:99px;display:grid;place-items:center;color:var(--muted)}
+.hbtn:active{background:var(--raised)}
+.hbtn svg{width:21px;height:21px}
+.hbtn .bdg{position:absolute;top:3px;right:2px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--pop);color:var(--pop-ink);font-size:11px;font-weight:700;font-style:normal;line-height:17px;text-align:center}
+.av{position:relative;flex:none;width:var(--av);height:var(--av);border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--avc);color:#fff}
+.av b{font-weight:700;font-size:calc(var(--av) * .42);line-height:1}
+.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.av img[src=""]{display:none}
+.prof{margin-top:20px}
+.prof-top{display:flex;align-items:center;gap:14px}
+.prof .who{display:grid;gap:2px;min-width:0}
+.prof .pn{font-size:21px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.prof .who .k{font-size:14.5px}
+.prof .bio{margin-top:14px;font-size:16.5px;max-width:40ch}
+.prof .bio.none{color:var(--muted);font-size:15px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tag{font-size:13px;font-weight:600;padding:5px 11px;border-radius:99px;background:var(--raised)}
+.cbar.pal{height:22px;margin-top:16px}
+.cbar.pal span{min-width:5px}
+.favp{display:flex;align-items:center;gap:12px;margin-top:16px;padding:10px 12px 10px 10px;border-radius:18px;background:color-mix(in oklab,var(--fc) 14%,var(--raised))}
+.favp .ph{width:64px;height:70px;border-radius:12px;flex:none;display:grid;place-items:center;background:color-mix(in oklab,var(--fc) 22%,var(--page))}
+.favp .ph img{width:84%;height:84%;object-fit:contain;filter:var(--drop)}
+.favp .ph img.raw{width:100%;height:100%;object-fit:cover;border-radius:12px;filter:none}
+.favp .t{flex:1;min-width:0;display:grid;gap:1px}
+.favp b{font-size:16px}
+.ppl li{position:relative}
+.ppl li .hit{position:absolute;inset:0;border-radius:16px}
+.ppl li > svg{width:18px;height:18px;color:var(--muted);flex:none}
+.ppl li .btn{position:relative;z-index:1}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:6px}
+.scard{position:relative;isolation:isolate;overflow:hidden;border-radius:22px;padding:8px 10px 12px;text-align:left;display:grid;gap:2px;
+  background:linear-gradient(180deg,color-mix(in oklab,var(--fc) 30%,var(--page)) 0%,color-mix(in oklab,var(--fc) 18%,var(--page)) 70%)}
+.scard .nm{font-weight:700;font-size:14.5px;line-height:1.25;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lay.mini{display:block;margin:0 auto;max-width:none}
+.lay.mini .lp img{filter:drop-shadow(0 4px 4px rgba(29,24,37,.18))}
+.sheet .fit .lay.mini{max-width:460px}
+.so-fine{margin-top:30px;max-width:46ch}
+.so-fine a{color:inherit}
+details.blocked{margin-top:26px;border-top:1px solid var(--line);padding-top:10px}
+details.blocked summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.ed-photo{display:flex;align-items:center;gap:14px;margin-top:16px}
+.ed-photo .filters{margin-top:0;flex-wrap:wrap}
+.ed-photo label.chip{cursor:pointer}
+.grid.pick{grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:12px 10px;margin-top:12px}
+.grid.pick .piece{text-align:left}
+.check{display:flex;align-items:center;gap:10px;margin-top:18px;font-weight:600;min-height:44px}
+.check input{width:20px;height:20px;accent-color:var(--sage)}
+.post-row{display:flex;align-items:center;gap:12px;margin-top:16px;padding:12px 14px;border-radius:18px;background:var(--raised)}
+.post-row > span{flex:1;min-width:0;display:grid;gap:2px}
+.post-row b{font-size:15px}
 .a2hs{margin-top:14px;padding:14px 16px;border-radius:20px;background:var(--raised);display:grid;gap:8px}
 .a2hs b{display:block;font-size:15.5px}
 .a2hs span{color:var(--muted);font-size:14.5px}
@@ -957,7 +1008,7 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <script src="live.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.04-l";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.04-m";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
 // Ties and belts only show up as filters once someone owns one.
 const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
@@ -999,7 +1050,10 @@ const GCID = "211568421361-rfta90ubrdr19dki5k170i4ocrimt8l6.apps.googleuserconte
 try {
   const qs = new URLSearchParams(location.search), c = (qs.get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (c.length === 8) { cfg.code = c.slice(0, 4) + "-" + c.slice(4); ls("rail.cfg", cfg); }
-  if (qs.has("code")) { qs.delete("code"); history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs : "") + location.hash); }
+  // a friend link (…/?friend=abcd234xyz) asks that person to be friends once you're signed in
+  const fr = (qs.get("friend") || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (fr.length === 10) { cfg.friendLink = fr; ls("rail.cfg", cfg); }
+  if (qs.has("code") || qs.has("friend")) { qs.delete("code"); qs.delete("friend"); history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs : "") + location.hash); }
 } catch {}
 const isAccount = () => cfg.mode === "account";
 const isOwnerUser = () => !isAccount() || !!cfg.me?.owner;
@@ -1114,6 +1168,7 @@ const OPS = {
   setItem: {file:"wardrobe.json", apply(w, p) { const it = w.items.find(i => i.code === p.code); if (it) Object.assign(it, p.patch); }},
   setRules: {file:"wardrobe.json", apply(w, p) { w.rules = Object.assign({}, w.rules || {}, p.patch); }},
   setupDone: {file:"wardrobe.json", apply(w) { w.setup_done = true; }},
+  pinFav: {file:"wardrobe.json", apply(w, p) { w.fav = p.code || null; }},   // the piece on your profile (see "profiles and friends")
 };
 
 // Each person's own fit rules, saved in their wardrobe.json. Nothing saved yet → the owner keeps his original rules
@@ -1170,6 +1225,7 @@ function run(op, payload) {
   def.apply(S[key], payload); saveState();
   queue.push({op, payload, id: Math.random().toString(36).slice(2)}); saveQueue();
   render(); flush();
+  if (def.file === "wardrobe.json") publishSoon();
 }
 
 let syncWarned = 0;
@@ -1217,7 +1273,7 @@ function summary(q) {
 
 /* ---------------- derived ---------------- */
 const items = () => (S.wardrobe?.items || []).filter(i => !i.retired);
-const item = code => (S.wardrobe?.items || []).find(i => i.code === code);
+const item = code => code && code[0] === "~" ? SNAP.get(code) : (S.wardrobe?.items || []).find(i => i.code === code);   // "~" codes: pieces on a friend's profile
 function washStamp(code) {   // when this piece was last known clean: last full laundry or its own wash
   const l = S.laundry || DEFAULTS["laundry.json"]();
   return [l.last_full, (l.washed || {})[code]].filter(Boolean).sort().pop() || "";
@@ -1260,6 +1316,10 @@ function photoSrc(path) {
   return "";
 }
 async function loadPrivatePhoto(path) {
+  if (path.startsWith("u:")) {   // a friend's photo (u:<handle>:<path>, or u:<handle>:avatar:<v>): kept in memory only, never on this phone
+    const [, h, ...rest] = path.split(":"), p = rest.join(":");
+    try { return URL.createObjectURL(await (await API.req(`/u/${encodeURIComponent(h)}/${p.startsWith("avatar:") ? "avatar" : "photo?p=" + encodeURIComponent(p)}`)).blob()); } catch { return ""; }
+  }
   const key = new Request(`/__private/${path}`);
   try {
     const c = await caches.open("rail-private");
@@ -1375,10 +1435,13 @@ const ICON = {
   plus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`,
   clock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
   share: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-2"/></svg>`,
+  people: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c.6-3.6 3.1-5.6 6.2-5.6s5.6 2 6.2 5.6"/><path d="M15.5 4.9a3.2 3.2 0 0 1 0 6.2M18 14.7c1.8.7 2.9 2.4 3.2 5.3"/></svg>`,
   prev: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>`,
   next: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`,
 };
 const GEAR = `<button class="gear" data-tab="settings" aria-label="Settings">${ICON.gear}</button>`;
+// the people button (profile and friends, with a dot for requests) sits beside the gear for signed-in accounts
+const headBtns = () => (socialOn() ? `<button class="hbtn ppl" data-tab="me" aria-label="Profile and friends${inCount() ? `, ${inCount()} friend request${inCount() === 1 ? "" : "s"}` : ""}">${ICON.people}${inCount() ? `<i class="bdg">${inCount()}</i>` : ""}</button>` : "") + GEAR;
 
 // Stagger the bob so pieces never move in step (seconds into the loop).
 const BOB_DELAYS = [0, -1.1, -2.3, -3.2, -0.6, -1.7, -2.8, -3.7];
@@ -1526,10 +1589,23 @@ function shareFit({name, codes, date}) {
   let file = null, url = "";
   openSheet(`<h2>Share this fit</h2><p class="lead">A picture of the look, sized for stories and texts. It's made on your phone and only goes where you send it.</p>
     <div class="share-prev"><p class="k">Making the picture…</p></div>
+    ${socialOn() ? `<div class="post-row"><span><b>Show it to your friends</b><span class="k">It goes on your profile, where only friends can see it.</span></span><button class="btn small" data-sh="post">Post to my profile</button></div>` : ""}
     <div class="sheet-actions"><button class="btn ghost" data-sh="close">Close</button><button class="btn primary" data-sh="go" disabled>Share</button></div>`, sh => {
     sh.onclick = async e => {
       const b = e.target.closest("[data-sh]"); if (!b) return;
       if (b.dataset.sh === "close") return closeSheet();
+      if (b.dataset.sh === "post") {
+        b.disabled = true;
+        try {
+          const pieces = bySlot(codes).map(pieceSnap).filter(Boolean);
+          const worn = (S.log?.worn || []).find(x => x.date === date && x.name === name);
+          await API.json("/shares", "POST", {fit: {name, date: date || todayStr(), pieces, ...(worn?.style ? {style: worn.style} : {})}});
+          b.textContent = "On your profile"; SO.mine = [];
+          toast((SO.lists?.friends || []).length ? "Posted. Your friends can see it on your profile." : "Posted. Add friends from the people button so they can see it.");
+          loadSocial();
+        } catch (err) { b.disabled = false; toast(err.status === 0 ? "No connection. Try again when you're online." : err.message); }
+        return;
+      }
       if (!file) return;
       if (navigator.canShare && navigator.canShare({files: [file]})) {
         try { await navigator.share({files: [file]}); } catch (err) { if (err && err.name !== "AbortError") toast("Couldn't open sharing. Long-press the picture to save it."); }
@@ -1577,7 +1653,8 @@ function render() {
   const bd = $("#hbdg"); if (bd) bd.textContent = S.log ? (hamperCount() || "") : "";
   const v = $("#view");
   const opened = tab === "settings" ? [...v.querySelectorAll("details[open]")].map(d => d.className) : [];   // a sync redraw keeps open panels open
-  v.innerHTML = ({today:viewToday, closet:viewCloset, hamper:viewHamper, worn:viewWorn, settings:viewSettings}[tab])() + fbLink();
+  if (["me", "friend"].includes(tab) && !socialOn()) tab = "today";
+  v.innerHTML = ({today:viewToday, closet:viewCloset, hamper:viewHamper, worn:viewWorn, settings:viewSettings, me:viewMe, friend:viewFriend}[tab])() + fbLink();
   if (tab === "today") mountLooks();
   opened.forEach(c => { const d = c && v.querySelector("details." + c.split(" ")[0]); if (d) d.open = true; });
   if (tab === "settings") { if (!(cfg.session && cfg.me)) mountGsi(); else if (cfg.me.owner && invites === null) { invites = {invites: null}; loadInvites(); } }
@@ -1609,7 +1686,7 @@ function goLook(i) {
 // side = px taken by a count beside the title. .47em is a safe average width (measured .445) for Darker Grotesque 800 lowercase.
 const fitTitle = (t, side = 0) => `--fit:calc((100vw - 32px - ${side}px) / ${(String(t).length * .47).toFixed(2)})`;
 function mast(kicker, title, {sub = "", count = null} = {}) {   // kicker kept in the signature; the title carries the screen now
-  return `<header class="mast"><div class="row"><div class="right"><span id="sync" class="sync"></span>${GEAR}</div></div>
+  return `<header class="mast"><div class="row"><div class="right"><span id="sync" class="sync"></span>${headBtns()}</div></div>
     <div class="big"><h1 style="${fitTitle(title, count != null ? 76 : 0)}">${esc(title)}</h1>${count != null ? `<span class="n${count ? "" : " zero"}">${count}</span>` : ""}</div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}</header>`;
 }
 function wxChips(sub) {   // "Provo: 50°F high / 32°F low · sunny · Chem 11" → PROVO 50° / 32° · SUNNY · CHEM 11
@@ -1645,7 +1722,7 @@ function viewToday() {
   const d = new Date(), plan = todayPlan(), worn = wornOn(todayStr());
   const day = d.toLocaleDateString("en-US", {weekday:"long"}), date = d.toLocaleDateString("en-US", {month:"long", day:"numeric"});
   const hn = hamperCount();
-  let out = `<header class="mast"><div class="row"><div class="right"><span id="sync" class="sync"></span>${GEAR}</div></div>
+  let out = `<header class="mast"><div class="row"><div class="right"><span id="sync" class="sync"></span>${headBtns()}</div></div>
     <h1 style="${fitTitle(day)}">${esc(day)}</h1><p class="sub">${esc(date)}</p>${plan ? wxChips(plan.subtitle) : ""}</header>`;
   if (S.log) out += `<div class="hamper"><span class="grow"><span class="dotp${hn ? "" : " ok"}" aria-hidden="true"></span>${hn ? `<span><b>${hn}</b> in the hamper</span>` : "Hamper's empty"}</span>
     ${hn ? `<button class="btn small ghost" data-tab="hamper">Open</button><button class="btn small" data-act="laundry">Did laundry</button>` : ""}</div>`;
@@ -1764,7 +1841,7 @@ function viewWorn() {
   const pickIdle = idle.length ? idle[Math.floor(Date.now() / 864e5) % idle.length] : null;
   const monthName = base.toLocaleDateString("en-US", {month:"long"});
   const seen = new Set();
-  let out = `<header class="mast"><div class="row"><div class="right"><span id="sync" class="sync"></span>${GEAR}</div></div>
+  let out = `<header class="mast"><div class="row"><div class="right"><span id="sync" class="sync"></span>${headBtns()}</div></div>
     <div class="big"><h1 style="${fitTitle(monthName, 92)}">${esc(monthName)}</h1><div style="text-align:right;padding-bottom:4px"><span class="n" style="font-size:56px;color:var(--text)">${inMonth.length}</span><p class="k">fits logged</p></div></div><p class="sub">${y}</p></header>
     <div class="actions" style="justify-content:space-between"><button class="btn small" data-act="log-own">${ICON.plus} Log a fit</button>
       <div class="cal-nav"><button data-act="month" data-m="1" aria-label="Previous month" ${ym <= earliest ? "disabled" : ""}>${ICON.prev}</button><button data-act="month" data-m="-1" aria-label="Next month" ${diaryOff ? "" : "disabled"}>${ICON.next}</button></div></div>
@@ -1787,6 +1864,275 @@ function viewWorn() {
   return out;
 }
 
+/* ---------------- profiles and friends ----------------
+   Signed-in accounts have a profile their friends can see: name, photo, @handle, a style line, the styles they dress
+   for, their closet's colour strip (shares of each colour, never counts), a pinned favourite piece and the fits they
+   posted. The people button beside the gear opens "friends" (your own profile, requests, add by handle or friend link,
+   your friends). All of it lives on the Worker (/profile, /friends, /u/<handle>, /shares), which only ever shows a
+   profile to that person's accepted friends. Pieces from someone else's profile get "~" codes in SNAP, so the same flat
+   lay and colour code can draw them; their photos load through /u/<handle>/photo, which checks the piece was shared. */
+const SO = {me: null, link: "", mine: [], lists: null, view: null, viewing: "", err: "", loading: false, at: 0};
+const SNAP = new Map();
+const socialOn = () => isAccount() && !!cfg.session && !!cfg.me;
+const inCount = () => (SO.lists?.incoming || []).length;
+const AV_HUES = ["#6F5BA8", "#3E7E58", "#B0603A", "#3F6F9A", "#9A4A6E", "#7A6A3A"];
+function avatarHtml(p, size = 44) {
+  const ini = String(p?.name || p?.handle || "?").trim().charAt(0).toUpperCase() || "?", path = p?.avatar ? `u:${p.handle}:avatar:${p.avatar}` : "";
+  const pic = path ? `<img data-p="${esc(path)}" src="${esc(photoSrc(path))}" alt="">`
+    : p?.gpic ? `<img src="${esc(p.gpic)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
+  return `<span class="av" style="--av:${size}px;--avc:${AV_HUES[hashOf(p?.handle || "") % AV_HUES.length]}" aria-hidden="true"><b>${esc(ini)}</b>${pic}</span>`;
+}
+function myPalette() {
+  const g = colourGroups(items().filter(i => !i.avoid)), tot = g.reduce((s, x) => s + x.n, 0) || 1;
+  return g.slice(0, 12).map(x => ({h: x.hex.toLowerCase(), w: Math.max(1, Math.round(x.n / tot * 100)), n: x.name}));
+}
+const paletteHtml = pal => pal?.length ? `<div class="cbar pal" role="img" aria-label="Their colours: ${esc(pal.map(c => c.n).filter(Boolean).join(", "))}">${pal.map(c =>
+  `<span style="flex:${c.w};background:${hexOk(c.h) ? c.h : "#888"}${hexOk(c.h) && lum(c.h) > .75 ? ";box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)" : ""}"></span>`).join("")}</div>` : "";
+function pieceSnap(code) {
+  const it = item(code); if (!it) return null;
+  return {name: it.name, colour: it.colour || "", hex: pieceHex(it), slot: it.slot, type: it.type, photo: it.photo || null};
+}
+// someone's pieces as "~" codes the flat lay can place; their photos load through their profile (yours load as usual)
+function snapCodes(key, pieces, handle) {
+  const self = handle === SO.me?.handle;
+  return (pieces || []).map((p, i) => {
+    const code = `~${key}.${i}`, photo = !p.photo ? null : self || p.photo.startsWith("tiles/") ? p.photo : `u:${handle}:${p.photo}`;
+    SNAP.set(code, {...p, code, photo, slot: p.slot || "top"}); return code;
+  });
+}
+function snapLay(codes) {
+  const {placed} = layPlace(codes);
+  return `<span class="lay mini">${placed.map(([c, p]) => `<span class="piece lp" style="left:${p.l}%;top:${p.t}%;width:${p.w}%;z-index:${p.z};--r:${p.r}deg">${img(item(c).photo, "", rawCls(item(c).photo))}</span>`).join("")}</span>`;
+}
+const shortDate = d => d ? new Date(d + "T12:00").toLocaleDateString("en-US", {month: "short", day: "numeric"}) : "";
+function sharesHtml(shares, handle) {
+  if (!shares.length) return "";
+  return `<div class="sgrid">${shares.map(s => {
+    const codes = snapCodes(s.id, s.fit.pieces, handle);
+    return `<button class="scard" data-act="so-fit" data-id="${esc(s.id)}" style="${fcStyle(codes)}" aria-label="${esc(s.fit.name)}">${snapLay(codes)}
+      <span class="nm">${esc(s.fit.name)}</span><span class="k">${esc(shortDate(s.fit.date) || new Date(s.at).toLocaleDateString("en-US", {month: "short", day: "numeric"}))}</span></button>`;
+  }).join("")}</div>`;
+}
+function profileCard(p, {self = false, title = true} = {}) {
+  const st = (p.styles || []).filter(k => STYLE_LIST.some(x => x[0] === k));
+  let fav = "";
+  if (p.fav) { const [c] = snapCodes("fav." + p.handle, [p.fav], p.handle), it = item(c);
+    fav = `<div class="favp" style="--fc:${pieceHex(it)}"><span class="ph">${img(it.photo, it.name, rawCls(it.photo))}</span><span class="t"><span class="k">Favourite piece</span><b>${esc(it.name)}</b>${it.colour ? `<span class="k">${esc(it.colour)}</span>` : ""}</span></div>`; }
+  return `<section class="prof">
+    <div class="prof-top">${avatarHtml(p, 72)}<div class="who">${title ? `<b class="pn">${esc(p.name)}</b>` : ""}<span class="k">@${esc(p.handle)}</span></div></div>
+    ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : self ? `<p class="bio none">No style line yet. Something like “thrifted denim, earth tones”.</p>` : ""}
+    ${st.length ? `<div class="tags">${st.map(k => `<span class="tag">${esc(styleLabel(k))}</span>`).join("")}</div>` : ""}
+    ${paletteHtml(p.palette)}${fav}</section>`;
+}
+async function loadSocial({quiet = false} = {}) {
+  if (!socialOn() || SO.loading) return;
+  SO.loading = true;
+  const before = inCount();
+  try {
+    const [pr, fr] = await Promise.all([API.json("/profile"), API.json("/friends")]);
+    SO.me = pr.profile; SO.link = pr.link; SO.lists = fr; SO.err = "";
+    try { SO.mine = (await API.json("/u/" + encodeURIComponent(SO.me.handle))).shares || []; } catch {}
+    SO.at = Date.now();
+    if (cfg.friendLink) {   // opened someone's friend link: ask them now
+      const link = cfg.friendLink; delete cfg.friendLink; ls("rail.cfg", cfg);
+      try { const r = await API.json("/friends/request", "POST", {link});
+        toast(r.state === "friends" ? `You and @${r.handle} are friends now` : `Friend request sent to @${r.handle}. You'll be connected once they accept.`);
+        SO.lists = await API.json("/friends");
+      } catch (e) { if (e.status !== 0) toast(e.message); }
+    }
+    publishBits();
+  } catch (e) { SO.err = e.status === 0 ? "You're offline. Friends load when you're connected." : e.message; }
+  SO.loading = false;
+  if (["me", "friend"].includes(tab) || inCount() !== before) render();
+}
+/* styles, colour strip and the pinned piece follow the closet; sent only when they change */
+let pubT = 0;
+async function publishBits() {
+  if (!socialOn() || !SO.me || !S.wardrobe) return;
+  const fc = S.wardrobe.fav, fav = fc && item(fc) && !item(fc).retired ? pieceSnap(fc) : null;
+  const bits = {styles: myStyles(), palette: myPalette(), fav}, key = JSON.stringify(bits);
+  if (key === ls("rail.pub") && SO.me.fav?.name === fav?.name) return;
+  try { const r = await API.json("/profile", "PUT", bits); SO.me = r.profile; ls("rail.pub", key); if (["me", "friend"].includes(tab)) render(); } catch {}
+}
+const publishSoon = () => { clearTimeout(pubT); if (socialOn() && SO.me) pubT = setTimeout(publishBits, 2500); };
+
+function viewMe() {
+  const head = mast("", "friends");
+  if (!socialOn()) return head + `<div class="empty"><h3>Sign in first</h3>Profiles and friends come with a Rail account. Sign in from Settings.</div>`;
+  if (!SO.me) { if (!SO.loading) loadSocial(); return head + (SO.err ? `<div class="empty"><h3>Couldn't load</h3>${esc(SO.err)}<div class="actions"><button class="btn primary" data-act="so-reload">Try again</button></div></div>` : `<p class="k" style="margin-top:22px">Loading your profile…</p>`); }
+  const L = SO.lists || {friends: [], incoming: [], outgoing: [], blocked: []};
+  const row = (p, acts, open = false) => `<li>${open ? `<button class="hit" data-act="so-open" data-h="${esc(p.handle)}" aria-label="Open ${esc(p.name || p.handle)}"></button>` : ""}${p.name ? avatarHtml(p, 44) : `<span class="av" style="--av:44px;--avc:var(--line)" aria-hidden="true"><b>@</b></span>`}
+    <span class="t"><b>${esc(p.name || "@" + p.handle)}</b><span>${p.name ? "@" + esc(p.handle) : "Waiting for them to accept"}</span></span>${acts}</li>`;
+  let out = head + profileCard(SO.me, {self: true}) + `<div class="actions"><button class="btn primary" data-act="so-edit">${ICON.pen} Edit profile</button><button class="btn ghost" data-act="so-link">${ICON.share} Friend link</button></div>`;
+  if (L.incoming.length) out += `<h2 class="sect">requests <span class="k">${L.incoming.length}</span></h2><ul class="inv ppl">${L.incoming.map(p => row(p,
+    `<button class="btn small primary" data-act="so-accept" data-h="${esc(p.handle)}">Accept</button><button class="btn small ghost" data-act="so-decline" data-h="${esc(p.handle)}" aria-label="Decline ${esc(p.name)}">✕</button>`)).join("")}</ul>`;
+  out += `<h2 class="sect">add a friend</h2><div class="inv-add"><input id="so-handle" placeholder="@their.handle" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="Their handle" maxlength="21"><button class="btn primary" data-act="so-request">Send</button></div>
+    <p class="k" style="margin-top:8px">Or send them your friend link. Either way you're connected once they accept.</p>`;
+  if (L.outgoing.length) out += `<ul class="inv ppl">${L.outgoing.map(p => row(p, `<button class="btn small ghost" data-act="so-cancel" data-h="${esc(p.handle)}">Cancel</button>`)).join("")}</ul>`;
+  out += `<h2 class="sect">friends <span class="k">${L.friends.length || ""}</span></h2>`;
+  out += L.friends.length ? `<ul class="inv ppl">${L.friends.map(p => row(p, ICON.next, true)).join("")}</ul>`
+    : `<p class="k">No friends here yet. Add someone by their handle, or send your friend link.</p>`;
+  out += `<h2 class="sect">your shared fits</h2>` + (SO.mine.length ? sharesHtml(SO.mine, SO.me.handle)
+    : `<p class="k">Nothing yet. Tap the share button on any look, then Post to my profile.</p>`);
+  if (L.blocked.length) out += `<details class="blocked"><summary>Blocked (${L.blocked.length})</summary><ul class="inv">${L.blocked.map(p => `<li><span class="t"><b>${esc(p.name)}</b><span>@${esc(p.handle)}</span></span><button class="btn small ghost" data-act="so-unblock" data-h="${esc(p.handle)}">Unblock</button></li>`).join("")}</ul></details>`;
+  out += `<p class="k so-fine">Friends see your profile and the fits you post. Never your closet, hamper, diary or email. <a href="privacy.html">Privacy</a></p>`;
+  return out;
+}
+function viewFriend() {
+  const v = SO.view, back = `<button class="hbtn" data-act="so-back" aria-label="Back to friends">${ICON.prev}</button>`;
+  const head = t => `<header class="mast"><div class="row" style="justify-content:space-between">${back}<div class="right"><span id="sync" class="sync"></span>${GEAR}</div></div>
+    <div class="big"><h1 style="${fitTitle(t)}">${esc(t)}</h1></div></header>`;
+  if (!v || v.profile?.handle !== SO.viewing) return head("friends") + (v?.err ? `<div class="empty"><h3>Not here</h3>${esc(v.err)}</div>` : `<p class="k" style="margin-top:22px">Loading…</p>`);
+  const p = v.profile;
+  let out = head(p.name) + profileCard(p, {title: false});
+  out += `<h2 class="sect">shared fits <span class="k">${v.shares.length || ""}</span></h2>` + (v.shares.length ? sharesHtml(v.shares, p.handle) : `<p class="k">${esc(p.name)} hasn't shared a fit yet.</p>`);
+  if (v.rel === "friends") out += `${v.since ? `<p class="k" style="margin-top:28px">Friends since ${esc(new Date(v.since).toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric"}))}</p>` : ""}
+    <div class="actions"><button class="btn ghost" data-act="so-remove" data-h="${esc(p.handle)}">Remove friend</button><button class="btn ghost" data-act="so-block" data-h="${esc(p.handle)}" data-n="${esc(p.name)}">Block</button></div>`;
+  return out;
+}
+async function openFriend(handle) {
+  SO.viewing = handle; SO.view = null; tab = "friend"; render(); scrollTo(0, 0);
+  try { const j = await API.json("/u/" + encodeURIComponent(handle)); if (SO.viewing === handle) SO.view = j; }
+  catch (e) { if (SO.viewing === handle) SO.view = {err: e.status === 404 ? "You're not friends with them, or they've left The Rail." : e.status === 0 ? "You're offline." : e.message}; }
+  if (tab === "friend") render();
+}
+function fitSheet(id) {
+  const self = tab === "me", list = self ? SO.mine : SO.view?.shares || [], s = list.find(x => x.id === id); if (!s) return;
+  const handle = self ? SO.me.handle : SO.view.profile.handle, codes = snapCodes(s.id, s.fit.pieces, handle);
+  openSheet(`<h2>${esc(s.fit.name)}</h2><p class="lead">${esc([s.fit.date && new Date(s.fit.date + "T12:00").toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"}), s.fit.style && s.fit.style !== "casual" && styleLabel(s.fit.style)].filter(Boolean).join(", "))}</p>
+    <article class="fit" style="${fcStyle(codes)}">${snapLay(codes)}<p class="legend">${bySlot(codes).map(c => esc(item(c).name)).join(", ")}</p>
+    ${s.fit.note ? `<div class="swing"><p class="k">Styling note</p><p>${esc(s.fit.note)}</p></div>` : ""}</article>
+    <div class="sheet-actions">${self ? `<button class="btn ghost" data-f="down">Take it down</button>` : ""}<button class="btn ${self ? "" : "primary"}" data-f="close">Close</button></div>`, sh => {
+    sh.onclick = async e => {
+      const b = e.target.closest("[data-f]"); if (!b) return;
+      if (b.dataset.f === "close") return closeSheet();
+      b.disabled = true;
+      try { await API.json("/shares?id=" + encodeURIComponent(id), "DELETE"); SO.mine = SO.mine.filter(x => x.id !== id); closeSheet(); render(); toast("Taken down"); }
+      catch (err) { b.disabled = false; toast(err.message); }
+    };
+  });
+}
+function editProfileSheet() {
+  const p = SO.me, favCode = S.wardrobe?.fav && item(S.wardrobe.fav) ? S.wardrobe.fav : null;
+  const st = {pic: p.pic, fav: favCode, picking: false};
+  const favRow = () => { const it = st.fav && item(st.fav);
+    return it ? `<div class="favp" style="--fc:${fcOf(st.fav)}"><span class="ph">${img(it.photo, it.name, rawCls(it.photo))}</span><span class="t"><b>${esc(it.name)}</b><span class="k">${esc(it.colour || "")}</span></span><button class="btn small ghost" data-e="fav-none">Unpin</button></div>`
+      : `<p class="k">None pinned.</p>`; };
+  const html = () => `<h2>your profile</h2><p class="lead">Your friends see this. Your styles and colour strip come from your closet and stay up to date on their own.</p>
+    <div class="ed-photo">${avatarHtml({...p, ...(st.pic === "none" ? {avatar: null, gpic: null} : st.pic === "google" ? {avatar: null} : {gpic: null})}, 72)}
+      <div class="filters" role="group" aria-label="Profile photo">${p.hasGoogle ? `<button class="chip" aria-pressed="${st.pic === "google"}" data-e="pic" data-v="google">Google photo</button>` : ""}
+        ${p.avatar ? `<button class="chip" aria-pressed="${st.pic === "own"}" data-e="pic" data-v="own">My photo</button>` : ""}
+        <label class="chip">Upload<input type="file" accept="image/*" id="ed-file" hidden></label>
+        <button class="chip" aria-pressed="${st.pic === "none"}" data-e="pic" data-v="none">No photo</button></div></div>
+    <label class="f">Name<input id="ed-name" maxlength="40" value="${esc(p.name)}" autocomplete="given-name"></label>
+    <label class="f">Handle<input id="ed-handle" maxlength="21" value="@${esc(p.handle)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label class="f">Style line<input id="ed-bio" maxlength="80" value="${esc(p.bio)}" placeholder="thrifted denim, earth tones"></label>
+    <p class="rl">Favourite piece</p><div id="ed-fav">${favRow()}</div>
+    ${items().length ? `<button class="btn small ghost" data-e="fav-pick" style="margin-top:10px">${st.fav ? "Pin a different piece" : "Pin a piece"}</button>` : ""}
+    <div id="ed-pick"></div>
+    <p id="ed-msg" class="err" hidden></p>
+    <div class="sheet-actions"><button class="btn ghost" data-e="close">Cancel</button><button class="btn primary" data-e="save">Save</button></div>`;
+  openSheet(html(), sh => {
+    const say = t => { const m = sh.querySelector("#ed-msg"); m.hidden = !t; m.textContent = t || ""; };
+    const keep = () => ["name", "handle", "bio"].map(k => sh.querySelector("#ed-" + k).value);
+    const redraw = () => { const v = keep(); sh.innerHTML = `<div class="grab"></div>` + html(); ["name", "handle", "bio"].forEach((k, i) => sh.querySelector("#ed-" + k).value = v[i]); wire(); };
+    const wire = () => { sh.querySelector("#ed-file").onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      say("");
+      try {
+        let blob = await compress(f, 360); if (blob.size > 290 * 1024) blob = await compress(f, 240);
+        const r = await API.json("/profile/photo", "PUT", {content: await blobToB64(blob)});
+        SO.me = r.profile; Object.assign(p, r.profile); st.pic = "own"; redraw(); toast("Photo updated");
+      } catch (err) { say(err.status === 0 ? "No connection. Try again when you're online." : `Couldn't use that photo: ${err.message}`); }
+    }; };
+    wire();
+    sh.onclick = async e => {
+      const b = e.target.closest("[data-e]"); if (!b) return;
+      const k = b.dataset.e;
+      if (k === "close") return closeSheet();
+      if (k === "pic") { st.pic = b.dataset.v; return redraw(); }
+      if (k === "fav-none") { st.fav = null; sh.querySelector("#ed-fav").innerHTML = favRow(); return; }
+      if (k === "fav-pick") {
+        sh.querySelector("#ed-pick").innerHTML = `<div class="grid pick">${items().filter(i => !i.avoid).map(i => `<button class="piece tile" data-e="fav" data-code="${esc(i.code)}" style="--fc:${fcOf(i.code)}" aria-label="${esc(i.name)}"><div class="ph">${img(i.photo, "", rawCls(i.photo))}</div><div class="nm">${esc(i.name)}</div></button>`).join("")}</div>`;
+        return;
+      }
+      if (k === "fav") { st.fav = b.dataset.code; sh.querySelector("#ed-pick").innerHTML = ""; sh.querySelector("#ed-fav").innerHTML = favRow(); return; }
+      if (k === "save") {
+        const [name, handle, bio] = keep();
+        if (!name.trim()) return say("Your name can't be empty.");
+        b.disabled = true; say("");
+        try {
+          const r = await API.json("/profile", "PUT", {name, handle: handle.replace(/^@+/, ""), bio, pic: st.pic});
+          SO.me = r.profile;
+          if ((S.wardrobe?.fav || null) !== st.fav) run("pinFav", {code: st.fav}); else render();
+          closeSheet(); toast("Profile saved"); publishSoon();
+        } catch (err) {
+          b.disabled = false;
+          say(err.status === 409 ? `@${cleanHandleIn(handle)} is taken. Try another.` : err.status === 0 ? "No connection. Try again when you're online." : err.message);
+        }
+      }
+    };
+  });
+}
+const cleanHandleIn = s => String(s || "").trim().replace(/^@+/, "").toLowerCase();
+function blockSheet(handle, name) {
+  openSheet(`<h2>block ${esc(name)}?</h2><p class="lead">You stop being friends. They can't see your profile or send you requests, and they aren't told. You can unblock them later from Friends.</p>
+    <label class="check"><input type="checkbox" id="bl-rep"> Also report them to The Rail</label>
+    <label class="f" id="bl-why-l" hidden>What happened (optional)<textarea id="bl-why" maxlength="1000"></textarea></label>
+    <div class="sheet-actions"><button class="btn ghost" data-b="close">Cancel</button><button class="btn primary" data-b="go">Block</button></div>`, sh => {
+    sh.querySelector("#bl-rep").onchange = e => { sh.querySelector("#bl-why-l").hidden = !e.target.checked; };
+    sh.onclick = async e => {
+      const b = e.target.closest("[data-b]"); if (!b) return;
+      if (b.dataset.b === "close") return closeSheet();
+      b.disabled = true;
+      try {
+        const report = sh.querySelector("#bl-rep").checked;
+        await API.json("/friends/block", "POST", {handle, report, why: sh.querySelector("#bl-why").value});
+        closeSheet(); tab = "me"; SO.view = null; toast(report ? `Blocked and reported ${name}` : `Blocked ${name}`); await loadSocial(); render();
+      } catch (err) { b.disabled = false; toast(err.message); }
+    };
+  });
+}
+async function shareFriendLink() {
+  if (!SO.link) return;
+  const url = new URL("./", location.href).href + "?friend=" + SO.link;
+  const text = `Add me on The Rail: ${url}`;
+  try { if (navigator.share) { await navigator.share({title: "The Rail", text}); return; } } catch { return; }
+  try { await navigator.clipboard.writeText(url); toast("Friend link copied"); } catch { toast(url); }
+}
+async function socialAct(a, act) {
+  const h = a.dataset.h;
+  if (act === "so-reload") { SO.err = ""; render(); return loadSocial(); }
+  if (act === "so-edit") return editProfileSheet();
+  if (act === "so-link") return shareFriendLink();
+  if (act === "so-open") return openFriend(h);
+  if (act === "so-back") { tab = "me"; render(); scrollTo(0, 0); return; }
+  if (act === "so-fit") return fitSheet(a.dataset.id);
+  if (act === "so-block") return blockSheet(h, a.dataset.n || "@" + h);
+  const calls = {"so-accept": ["accept", n => `You and ${n} are friends now`], "so-decline": ["decline", () => "Declined"], "so-cancel": ["cancel", () => "Request cancelled"],
+    "so-remove": ["remove", n => `Removed ${n}`], "so-unblock": ["unblock", n => `Unblocked ${n}`]};
+  if (act === "so-request") {
+    const inp = $("#so-handle"), handle = cleanHandleIn(inp.value); if (!handle) return inp.focus();
+    a.disabled = true;
+    try {
+      const r = await API.json("/friends/request", "POST", {handle});
+      inp.value = ""; toast(r.state === "friends" ? `You and ${r.name || "@" + r.handle} are friends now` : `Sent. You'll be connected once @${r.handle} accepts.`);
+      SO.lists = await API.json("/friends"); render();
+    } catch (err) { a.disabled = false; toast(err.status === 0 ? "No connection. Try again when you're online." : err.message); }
+    return;
+  }
+  if (calls[act]) {
+    const [path, msg] = calls[act], who = (SO.lists?.friends || []).concat(SO.lists?.incoming || []).find(p => p.handle === h);
+    a.disabled = true;
+    try {
+      await API.json("/friends/" + path, "POST", {handle: h});
+      toast(msg(who?.name || SO.view?.profile?.name || "@" + h));
+      if (act === "so-remove") { tab = "me"; SO.view = null; }
+      SO.lists = await API.json("/friends"); render();
+    } catch (err) { a.disabled = false; toast(err.message); }
+  }
+}
+
 function viewSettings() {
   const me = cfg.session && cfg.me ? cfg.me : null;
   // The owner can be signed in (to manage invites) while his closet still comes through the GitHub token.
@@ -1794,9 +2140,10 @@ function viewSettings() {
   let acct = "";
   if (me) {
     acct = `<h2 class="sect">Account</h2><p>Signed in as <b>${esc(me.name)}</b> (${esc(me.email)})${ownerOnToken ? ". Your closet still syncs through your GitHub token below." : ""}</p>
+      ${socialOn() ? `<div class="actions"><button class="btn" data-tab="me">${ICON.people} Profile and friends</button></div>` : ""}
       <div class="actions">${ownerOnToken ? "" : `<button class="btn ghost" data-act="export">Download my data</button>`}<button class="btn ghost" data-act="signout">Sign out</button></div>
       ${me.owner ? invitesHtml() + codesHtml() + reportsHtml() : ""}
-      ${ownerOnToken ? "" : `<details class="zap"><summary>Delete my account</summary><p>This removes your closet, fit log, hamper and photos from The Rail for good. Download your data first if you want a copy.</p>
+      ${ownerOnToken ? "" : `<details class="zap"><summary>Delete my account</summary><p>This removes your closet, fit log, hamper, photos, profile and friends from The Rail for good. Download your data first if you want a copy.</p>
         <button class="btn" data-act="delete-acct">Delete everything</button></details>`}`;
   } else {
     acct = `<h2 class="sect">${configured() ? "Sign in" : "Welcome"}</h2><p>The Rail plans outfits from the clothes you actually own. You photograph your pieces, and each morning it suggests fits and keeps track of what's in the wash.</p>
@@ -1857,7 +2204,7 @@ async function loadInvites() {
 /* Feedback & ideas (Settings). Testers send a problem or an idea; both land in the owner's report list, ideas labelled.
    The small "Feedback or idea?" link at the end of every screen opens this, tagged with the screen it came from. */
 const fb = {kind: "report", from: ""};
-const TAB_NAME = {today: "Today", closet: "Closet", hamper: "Hamper", worn: "Diary"};
+const TAB_NAME = {today: "Today", closet: "Closet", hamper: "Hamper", worn: "Diary", me: "Friends", friend: "Friends"};
 const fbLink = () => tab !== "settings" && cfg.session && cfg.me && isAccount()
   ? `<p class="fb-end"><button class="linkish" data-act="feedback" data-from="${TAB_NAME[tab] || ""}">Feedback or idea?</button></p>` : "";
 function reportHtml() {
@@ -1910,6 +2257,7 @@ addEventListener("unhandledrejection", e => { const r = e.reason; if (r && r.sta
 function resetLocal() {   // a different person (or storage) on this phone: drop the old closet and its photo cache
   Object.assign(S, {wardrobe:null, log:null, laundry:null, shas:{}, synced:null}); saveState();
   queue = []; saveQueue(); imgCache.clear();
+  Object.assign(SO, {me: null, link: "", mine: [], lists: null, view: null, viewing: "", err: ""}); ls("rail.pub", null);
   try { caches.delete("rail-private"); } catch {}
 }
 let gsiLoading = null;
@@ -1949,7 +2297,7 @@ async function onGoogle(resp) {
     Object.assign(cfg, {mode: "account", session: j.token, me: j.me}); ls("rail.cfg", cfg);
     if (switching) resetLocal();
     tab = "today";
-    try { await pull(); online = true; render(); toast(`Signed in as ${j.me.name}`); flush(); }
+    try { await pull(); online = true; render(); toast(`Signed in as ${j.me.name}`); flush(); loadSocial(); }
     catch { render(); toast(`Signed in as ${j.me.name}, but your closet didn't load yet`); }
     if (j.me.owner) loadInvites();
   } catch (e) {
@@ -2236,6 +2584,7 @@ function itemSheet(code) {
       ${!pool && it.slot === "socks" ? `<button class="btn ghost" data-i="pool">I own several of these</button>` : ""}
       ${it.photo && !isCut(it.photo) && it.photo.startsWith("photos/items/") ? `<button class="btn ghost" data-i="recut">Remove background</button>` : ""}
       ${it.photo_full && isCut(it.photo) && !it.photo.startsWith("tiles/") ? `<button class="btn ghost" data-i="uncut">Use the original photo</button>` : ""}
+      ${socialOn() ? `<button class="btn ghost" data-i="pin">${S.wardrobe?.fav === code ? "Unpin from my profile" : "Pin to my profile"}</button>` : ""}
       <button class="btn ${it.avoid ? "primary" : "ghost"}" data-i="avoid">${it.avoid ? "Put back in rotation" : "Hide from fits"}</button></div>`,
     sh => {
       sh.onclick = e => {
@@ -2248,6 +2597,7 @@ function itemSheet(code) {
           run("setItem", {code, patch:{qty: q < 2 ? 1 : q}}); toast(q < 2 ? "Just one now" : `${q} pairs`); return itemSheet(code);
         }
         if (b.dataset.i === "recut") return recutItem(code, b);
+        if (b.dataset.i === "pin") { const on = S.wardrobe?.fav === code; run("pinFav", {code: on ? null : code}); toast(on ? "Unpinned" : "Pinned to your profile. Friends see it there."); return closeSheet(); }
         if (b.dataset.i === "lvl") {
           const v = +b.dataset.v, g = levelGuess(it);
           run("setItem", {code, patch: {formality: v === g ? null : v}}); toast(`Dressiness ${v}, ${LEVELS[v - 1].toLowerCase()}`); return itemSheet(code);
@@ -2599,6 +2949,7 @@ document.addEventListener("click", async e => {
   }
   const a = e.target.closest("#view [data-act]"); if (!a) return;
   const plan = todayPlan(), act = a.dataset.act;
+  if (act.startsWith("so-")) return socialAct(a, act);
   if (act === "wear") { const f = plan.fits.find(x => x.n === +a.dataset.n); return wearSheet({date: plan.date, name: f.name, when: f.when, items: f.items, n: f.n}); }
   if (act === "share") { const f = plan.fits.find(x => x.n === +a.dataset.n); return shareFit({name: f.name, codes: f.items, date: plan.date}); }
   if (act === "share-worn") { const x = (S.log?.worn || [])[+a.dataset.i]; return x && shareFit({name: x.name, codes: x.items, date: x.date}); }
@@ -2639,6 +2990,7 @@ document.addEventListener("click", async e => {
     try { window.google?.accounts?.id?.disableAutoSelect(); } catch {}
     const wasAccount = isAccount();
     Object.assign(cfg, {session: "", me: null}); ls("rail.cfg", cfg); invites = null;
+    Object.assign(SO, {me: null, link: "", mine: [], lists: null, view: null, viewing: "", err: ""}); ls("rail.pub", null);
     if (wasAccount) resetLocal();
     render(); return toast("Signed out");
   }
@@ -2749,6 +3101,7 @@ window.addEventListener("online", () => { online = true; flush(); });
 window.addEventListener("offline", () => { online = false; setSync(); });
 addEventListener("online", () => { if (configured() && !S.log && !queue.length) pull().then(() => { online = true; render(); }).catch(() => render()); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && configured()) { if (queue.length) flush(); else pull().then(render).catch(() => {}); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && socialOn() && Date.now() - SO.at > 60000) loadSocial(); });   // new friend requests
 
 /* ---------------- boot ---------------- */
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -2756,6 +3109,7 @@ render();
 if (configured()) (queue.length ? flush() : pull().then(() => { online = true; render(); })).catch(e => { online = e.status !== 0; render(); });
 // Account tokens last 30 days; every visit swaps in a fresh one (and picks up name or owner changes).
 if (cfg.session) API.json("/me").then(j => { Object.assign(cfg, {session: j.token, me: j.me}); ls("rail.cfg", cfg); }).catch(e => { if (e.status === 401) render(); });
+if (socialOn()) loadSocial();
 </script>
 <!-- ===== New-version bar (same idea as Kitchen, Grocery, Protocol) =====
      Shortly after load, whenever you come back to the app, and every 10 min while it's open,
