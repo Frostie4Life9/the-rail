@@ -34,7 +34,7 @@
      GET    /codes                        owner: -> {codes:[{code, label, max, used, made, off}]}
      POST   /codes {label?, max?}         owner: makes a code
      PATCH  /codes {code, off}            owner: switches a code off or back on
-     POST   /report {kind, text, ctx}     anyone signed in: a problem report ('report') or an app error ('error')
+     POST   /report {kind, text, ctx}     anyone signed in: a problem ('report'), an idea ('idea') or an app error ('error')
      GET    /reports                      owner: -> {reports:[...], usage:{accounts, photo_mb}}
      DELETE /reports?id=                  owner: clears one (no id: clears all)
 
@@ -207,10 +207,10 @@ async function route(request, env) {
 
   if (p === '/report' && M === 'POST') {
     const { j, err } = await body(request, 16384); if (err) return err;
-    const kind = j.kind === 'error' ? 'error' : 'report';
+    const kind = j.kind === 'error' ? 'error' : j.kind === 'idea' ? 'idea' : 'report';
     if (!(await limit(env, kind + ':' + me.uid, kind === 'error' ? 30 : 10, 3600))) return json({ error: 'too many reports, try again later' }, 429);
     const text = String(j.text || '').replace(/\u0000/g, '').trim().slice(0, 4000);
-    if (!text) return json({ error: 'say what happened' }, 400);
+    if (!text) return json({ error: kind === 'idea' ? 'say what your idea is' : 'say what happened' }, 400);
     const ctx = JSON.stringify(j.ctx && typeof j.ctx === 'object' ? j.ctx : {}).slice(0, 4000);
     await env.DB.prepare('INSERT INTO reports (uid, email, kind, text, ctx, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(me.uid, me.email, kind, text, ctx, Date.now()).run();
     // keep the table small: the newest 500

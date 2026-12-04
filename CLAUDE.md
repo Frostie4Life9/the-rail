@@ -29,7 +29,7 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
     Settings → Invite codes and shares `…/the-rail/?code=ABCD-1234`, which fills in the sign-in form). New sign-ups stop
     at `MAX_ACCOUNTS` (default 60). Friends' files and photos live in D1 (`rail`). D1's free plan caps the database at
     500 MB, so photos stop at `PHOTO_MB_TOTAL` (default 400) and 80 MB / 600 photos per person; a refused photo is
-    skipped and the piece still saves. Problem reports (Settings → Something wrong?) and uncaught app errors (max 5 per
+    skipped and the piece still saves. Feedback (Settings → Feedback & ideas: Problem or Idea; a "Feedback or idea?" link ends every screen and tags the form with that screen, `fb.from`) and uncaught app errors (max 5 per
     visit) go to the `reports` table; the owner reads them in Settings. The owner's files pass straight through to the private repo
     `Frostie4Life9/the-rail-data` once the Worker has a GitHub token: when the owner signs in on a phone that has the
     token form filled, the app hands that token to the Worker (`POST /owner/github`, sealed in D1 with AES-GCM from

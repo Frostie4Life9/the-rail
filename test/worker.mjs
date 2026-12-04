@@ -219,7 +219,14 @@ ok(r.s === 200 && r.j.reports.length === 2 && r.j.reports[1].ctx.dev === 'iOS Sa
 r = await call('DELETE', '/reports?id=' + r.j.reports[0].id, { token: OT });
 r = await call('GET', '/reports', { token: OT });
 ok(r.j.reports.length === 1, 'one report cleared');
-for (let i = 0; i < 10; i++) await call('POST', '/report', { token: ST, body: { text: 'spam ' + i } });
+r = await call('POST', '/report', { token: ST, body: { kind: 'idea', text: 'Let me tag pieces by season', ctx: { from: 'Closet' } } });
+ok(r.s === 200, 'idea sent');
+r = await call('GET', '/reports', { token: OT });
+ok(r.j.reports[0].kind === 'idea' && r.j.reports[0].ctx.from === 'Closet', 'idea kept as an idea, with the screen it came from');
+r = await call('POST', '/report', { token: ST, body: { kind: 'bogus', text: 'x' } });
+r = await call('GET', '/reports', { token: OT });
+ok(r.j.reports[0].kind === 'report', 'unknown kinds are stored as problems');
+for (let i = 0; i < 9; i++) await call('POST', '/report', { token: ST, body: { text: 'spam ' + i } });
 r = await call('POST', '/report', { token: ST, body: { text: 'one more' } });
 ok(r.s === 429, 'reports are rate limited');
 

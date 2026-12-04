@@ -387,6 +387,10 @@ label.f textarea{min-height:60px;resize:vertical}
 .settings .filters{flex-wrap:wrap}
 .settings code{background:var(--raised);padding:1px 5px;border-radius:4px;font-size:14px}
 .ver{color:var(--muted);font-size:13px;margin-top:28px}
+.fb-end{text-align:center;margin:36px 0 8px}
+.linkish{background:none;border:0;padding:8px 4px;font:inherit;font-size:14px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:36px}
+.fb-from{color:var(--muted);font-size:14px;margin:10px 0 0}
+.fb-from .linkish{padding:0 2px;min-height:0;font-size:14px}
 .settings details{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
 .settings summary{cursor:pointer;font-weight:700;color:var(--text);list-style:none;display:flex;align-items:center;gap:8px;min-height:44px}
 .settings summary::-webkit-details-marker{display:none}
@@ -942,7 +946,7 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <script src="live.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.04-e";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.04-f";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"]];
 const TYPES = {tee:"top",collared:"top",crewneck:"top",hoodie:"top",knit:"top",outerwear:"layer",
   trousers:"bottom",joggers:"bottom",shorts:"bottom",shoes:"shoes",socks:"socks",cap:"cap"};
@@ -1412,7 +1416,7 @@ function render() {
   const bd = $("#hbdg"); if (bd) bd.textContent = S.log ? (hamperCount() || "") : "";
   const v = $("#view");
   const opened = tab === "settings" ? [...v.querySelectorAll("details[open]")].map(d => d.className) : [];   // a sync redraw keeps open panels open
-  v.innerHTML = ({today:viewToday, closet:viewCloset, hamper:viewHamper, worn:viewWorn, settings:viewSettings}[tab])();
+  v.innerHTML = ({today:viewToday, closet:viewCloset, hamper:viewHamper, worn:viewWorn, settings:viewSettings}[tab])() + fbLink();
   if (tab === "today") mountLooks();
   opened.forEach(c => { const d = c && v.querySelector("details." + c.split(" ")[0]); if (d) d.open = true; });
   if (tab === "settings") { if (!(cfg.session && cfg.me)) mountGsi(); else if (cfg.me.owner && invites === null) { invites = {invites: null}; loadInvites(); } }
@@ -1678,9 +1682,18 @@ async function loadInvites() {
   if (bad) toast(bad.reason.message);
   if (tab === "settings") render();
 }
+/* Feedback & ideas (Settings). Testers send a problem or an idea; both land in the owner's report list, ideas labelled.
+   The small "Feedback or idea?" link at the end of every screen opens this, tagged with the screen it came from. */
+const fb = {kind: "report", from: ""};
+const TAB_NAME = {today: "Today", closet: "Closet", hamper: "Hamper", worn: "Diary"};
+const fbLink = () => tab !== "settings" && cfg.session && cfg.me && isAccount()
+  ? `<p class="fb-end"><button class="linkish" data-act="feedback" data-from="${TAB_NAME[tab] || ""}">Feedback or idea?</button></p>` : "";
 function reportHtml() {
-  return `<h2 class="sect">Something wrong?</h2><p>Tell me what happened and what you expected. The app version and your phone type are sent with it.</p>
-    <label class="f">What happened<textarea id="rep-text" maxlength="4000" placeholder="I tapped Suggest fits and…"></textarea></label>
+  const idea = fb.kind === "idea";
+  return `<h2 class="sect" id="fb-head">Feedback &amp; ideas</h2><p>Something broken, confusing, or missing? Tell me. The app version and your phone type are sent with it.</p>
+    <div class="filters" role="group" aria-label="What kind"><button class="chip" aria-pressed="${!idea}" data-act="fb-kind" data-k="report">Problem</button><button class="chip" aria-pressed="${idea}" data-act="fb-kind" data-k="idea">Idea</button></div>
+    ${fb.from ? `<p class="fb-from">About ${esc(fb.from)}. <button class="linkish" data-act="fb-from-clear">Not about that</button></p>` : ""}
+    <label class="f">${idea ? "Your idea" : "What happened"}<textarea id="rep-text" maxlength="4000" placeholder="${idea ? "It would help if…" : "I tapped Suggest fits and…"}"></textarea></label>
     <div class="actions"><button class="btn primary" data-act="send-report">Send</button></div>`;
 }
 let codes = null, reports = null;   // owner only
@@ -1696,8 +1709,8 @@ function codesHtml() {
 function reportsHtml() {
   const list = reports?.reports;
   if (!list || !list.length) return `<h2 class="sect">Problem reports</h2><p>${list ? "None yet." : "Loading…"}</p>`;
-  return `<details class="reports"${list.some(r => r.kind === "report") ? " open" : ""}><summary>Problem reports (${list.length})</summary><ul class="inv">${list.map(r => `<li><span class="t"><b>${r.kind === "error" ? "App error" : "Report"}, ${esc(r.email || "")}</b>
-      <span>${esc(new Date(r.at).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}))}${r.ctx?.v ? `, ${esc(r.ctx.v)}` : ""}${r.ctx?.tab ? `, ${esc(r.ctx.tab)}` : ""}${r.ctx?.dev ? `, ${esc(r.ctx.dev)}` : ""}</span>
+  return `<details class="reports"${list.some(r => r.kind !== "error") ? " open" : ""}><summary>Problem reports (${list.length})</summary><ul class="inv">${list.map(r => `<li><span class="t"><b>${r.kind === "error" ? "App error" : r.kind === "idea" ? "Idea" : "Problem"}, ${esc(r.email || "")}</b>
+      <span>${esc(new Date(r.at).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}))}${r.ctx?.v ? `, ${esc(r.ctx.v)}` : ""}${r.ctx?.from ? `, from ${esc(r.ctx.from)}` : r.ctx?.tab ? `, ${esc(r.ctx.tab)}` : ""}${r.ctx?.dev ? `, ${esc(r.ctx.dev)}` : ""}</span>
       <span class="rep">${esc(r.text)}</span></span><button class="btn small ghost" data-act="clear-report" data-id="${r.id}" aria-label="Clear">✕</button></li>`).join("")}</ul>
     <div class="actions"><button class="btn ghost" data-act="clear-reports">Clear all</button></div></details>`;
 }
@@ -2445,11 +2458,22 @@ document.addEventListener("click", async e => {
   }
   if (act === "install") { if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); installEvt = null; if (r?.outcome === "accepted") { try { localStorage.setItem("rail.a2hs", "1"); } catch {} } render(); } return; }
   if (act === "a2hs-hide") { try { localStorage.setItem("rail.a2hs", "1"); } catch {} render(); return; }
+  if (act === "feedback") {
+    fb.from = a.dataset.from || ""; tab = "settings"; render();
+    const h = $("#fb-head"); if (h) h.scrollIntoView({block: "start"});
+    const t = $("#rep-text"); if (t) t.focus({preventScroll: true});
+    return;
+  }
+  if (act === "fb-kind") { const t = $("#rep-text"), keep = t ? t.value : ""; fb.kind = a.dataset.k; render(); const n = $("#rep-text"); if (n) { n.value = keep; n.focus({preventScroll: true}); } return; }
+  if (act === "fb-from-clear") { const t = $("#rep-text"), keep = t ? t.value : ""; fb.from = ""; render(); const n = $("#rep-text"); if (n) n.value = keep; return; }
   if (act === "send-report") {
     const t = $("#rep-text"), text = t.value.trim();
     if (!text) return t.focus();
     a.disabled = true;
-    try { await API.json("/report", "POST", {kind: "report", text, ctx: reportCtx()}); t.value = ""; toast("Sent. Thank you!"); }
+    try {
+      await API.json("/report", "POST", {kind: fb.kind, text, ctx: {...reportCtx(), ...(fb.from ? {from: fb.from} : {})}});
+      t.value = ""; toast(fb.kind === "idea" ? "Idea sent. Thank you!" : "Sent. Thank you!"); fb.from = ""; fb.kind = "report"; render();
+    }
     catch (err) { toast(err.message); }
     a.disabled = false; return;
   }
