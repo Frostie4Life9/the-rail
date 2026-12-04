@@ -200,6 +200,36 @@
     return { x: a, y: b, w: c - a, h: d - b };
   }
 
-  const api = { components, findPaper, piece, trace, simplify, smooth, pathOf, outline, verdict, cropOf, iou, inQuad };
+  /* The piece's average colour on the small grid (for telling a new piece from the one just shot). */
+  function sigOf(img, pc) {
+    if (!img || !pc || img.width !== pc.W || img.height !== pc.H) return null;
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < pc.W * pc.H; i++) if (pc.grid[i]) { r += img.data[i * 4]; g += img.data[i * 4 + 1]; b += img.data[i * 4 + 2]; n++; }
+    return n ? [r / n, g / n, b / n] : null;
+  }
+
+  /* "Add a bunch" auto-shutter. Called on every draw with the verdict; fires once the shot has been ready and steady
+     for `hold` ms. After a shot it waits for the next piece: the frame goes empty, or what's there has a different
+     shape or colour. `run` counts the model's runs: the piece outline only changes when the model has looked again,
+     so after re-arming it waits for two fresh looks (a stale outline of the piece just taken away must not fire).
+     `s` is the caller's state object ({} to start). Returns {fire, progress 0-1, waiting}. */
+  function autoShutter(s, v, pc, sig, now, run = 0, hold = 900) {
+    if (s.armed === undefined) { s.armed = true; s.armRun = -2; }
+    if (!s.armed) {
+      const L = s.last, moved = !pc || !L || iou(pc.box, L.box) < 0.7 || (sig && L.sig && Math.hypot(sig[0] - L.sig[0], sig[1] - L.sig[1], sig[2] - L.sig[2]) > 36);
+      if (moved) { s.armed = true; s.since = 0; s.armRun = run; }
+      else return { fire: false, progress: 0, waiting: true };
+    }
+    if (!v.ready || !pc || run < (s.armRun || 0) + 2) { s.since = 0; return { fire: false, progress: 0 }; }
+    if (!s.since) s.since = now;
+    const progress = Math.min(1, (now - s.since) / hold);
+    if (progress < 1) return { fire: false, progress };
+    shotTaken(s, pc, sig);
+    return { fire: true, progress: 1 };
+  }
+  /* A shot was taken (by the auto-shutter or by hand): wait for the next piece before firing again. */
+  function shotTaken(s, pc, sig) { s.armed = false; s.since = 0; s.last = pc ? { box: pc.box, sig } : null; }
+
+  const api = { components, findPaper, piece, trace, simplify, smooth, pathOf, outline, verdict, cropOf, iou, inQuad, sigOf, autoShutter, shotTaken };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.RailLive = api;
 })(typeof self !== "undefined" ? self : this);

@@ -103,5 +103,27 @@ ok(c.x >= 0 && c.y >= 0 && c.x + c.w <= 1 && c.y + c.h <= 1 && c.x <= pc.box[0] 
   }
 }
 
+// 12. "Add a bunch" auto-shutter: fires once after being ready for the hold, then waits for the next piece
+{
+  const s = {}, rdy = { ready: true }, no = { ready: false }, sig = [40, 40, 44];
+  ok(!L.autoShutter(s, no, pc, sig, 0, 5).fire, "auto: not ready, no shot");
+  ok(!L.autoShutter(s, rdy, pc, sig, 100, 5).fire, "auto: ready starts the hold");
+  const mid = L.autoShutter(s, rdy, pc, sig, 600, 5);
+  ok(!mid.fire && mid.progress > 0.4 && mid.progress < 0.7, `auto: progress fills (${mid.progress.toFixed(2)})`);
+  ok(L.autoShutter(s, rdy, pc, sig, 1000, 5).fire, "auto: fires after the hold");
+  ok(L.autoShutter(s, rdy, pc, sig, 3000, 6).waiting && !L.autoShutter(s, rdy, pc, sig, 5000, 7).fire, "auto: same piece still there, no second shot");
+  ok(!L.autoShutter(s, rdy, pc, [200, 60, 60], 5100, 8).waiting, "auto: a different colour re-arms");
+  ok(!L.autoShutter(s, rdy, pc, [200, 60, 60], 7000, 8).fire && !L.autoShutter(s, rdy, pc, [200, 60, 60], 8000, 9).fire, "auto: waits for two fresh looks before firing");
+  ok(L.autoShutter(s, rdy, pc, [200, 60, 60], 8100, 10).progress === 0 && L.autoShutter(s, rdy, pc, [200, 60, 60], 9100, 10).fire, "auto: then fires");
+  L.shotTaken(s, pc, sig);
+  ok(L.autoShutter(s, rdy, pc, sig, 10000, 11).waiting, "auto: shot by hand, waits too");
+  L.autoShutter(s, no, null, null, 10100, 12);
+  ok(!L.autoShutter(s, rdy, pc, sig, 10200, 13).fire, "auto: piece taken away re-arms, next piece not yet looked at twice");
+  L.autoShutter(s, rdy, pc, sig, 10300, 14);
+  ok(L.autoShutter(s, rdy, pc, sig, 11300, 14).fire, "auto: next piece fires");
+  const t = { data: new Uint8ClampedArray(pc.W * pc.H * 4).fill(100), width: pc.W, height: pc.H };
+  ok(L.sigOf(t, pc)[0] === 100, "colour signature reads the piece");
+}
+
 console.log(`live: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

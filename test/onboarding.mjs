@@ -64,13 +64,13 @@ const { page } = F;
 await page.waitForSelector(".setup");
 check((await page.textContent(".setup h3")).includes("Jordan"), "greets the friend by first name");
 check(await page.isVisible(".setup li.now >> text=Add your pieces"), "step 1 is the current step");
-check(await page.isVisible("text=Add your first piece"), "empty closet: 'Add your first piece'");
+check(await page.isVisible(".setup [data-act=add-bunch] >> text=Add a bunch") && await page.isVisible(".setup [data-act=add-item]"), "empty closet: 'Add a bunch' first, one piece beside it");
 check(!(await page.isVisible(".setup [data-act=suggest]")), "Suggest fits not offered with an empty closet");
 await F.shot("1-empty");
 
 await F.add("top");
 await page.waitForSelector(".setup .slots >> text=Tops 1/3");
-check(await page.isVisible("text=Add another piece"), "after one piece: 'Add another piece', Tops 1/3");
+check(await page.isVisible(".setup [data-act=add-bunch] >> text=Add more"), "after one piece: 'Add more', Tops 1/3");
 
 // Suggest fits from elsewhere with gaps → says what's missing instead of "do laundry"
 await page.evaluate(() => suggestSheet()); await page.waitForSelector("#sheet.on");
@@ -82,15 +82,16 @@ await page.click("[data-s=close]"); await page.waitForTimeout(400);
 for (const s of ["top", "top", "bottom", "bottom", "shoes", "socks", "cap"]) await F.add(s);
 await page.waitForSelector(".setup li.now >> text=Check your fit rules");
 check(await page.isVisible(".setup li.done >> text=Add your pieces"), "closet step ticks off once top/bottom/shoes/socks are in");
-check(await page.isVisible("text=Starting with casual style, caps when they help, no lab days, no church fits"), "shows the friend's starting rules");
+// the rules that matter most sit right on the card: styles, caps, the weather's town
+const pressed = async (k, v) => (await page.getAttribute(`.setup [data-act=rule][data-k=${k}][data-v="${v}"]`, "aria-pressed")) === "true";
+check(await pressed("cap", "optional"), "friend default on the card: caps when they help");
+check(await page.getAttribute(".setup [data-act=style-pick][data-k=casual]", "aria-pressed") === "true", "casual style picked to start");
+check(await page.isVisible(".setup #town") && await page.isVisible(".setup >> text=Provo, Utah"), "weather town on the card");
+await page.click(".setup [data-act=rule][data-k=cap][data-v=never]");
+await page.waitForFunction(() => document.querySelector('.setup [data-act=rule][data-k=cap][data-v=never]')?.getAttribute("aria-pressed") === "true");
+check(true, "changing caps on the card works and stays on Today");
 await F.shot("2-rules-step");
-
-await page.click(".setup [data-tab=settings]");
-await page.waitForSelector("text=Your fit rules");
-const pressed = async (k, v) => (await page.getAttribute(`[data-act=rule][data-k=${k}][data-v="${v}"]`, "aria-pressed")) === "true";
-check(await pressed("cap", "optional") && await pressed("labDays", false) && await pressed("church", false), "friend defaults: caps when they help, no lab, no church");
-await F.shot("3-settings");
-await page.click("[data-act=rules-ok]");
+await page.click(".setup [data-act=rules-ok]");
 await page.waitForSelector(".setup li.now >> text=Get your first fits");
 check(await until(() => F.file("wardrobe.json")?.rules), "confirming rules saves them");
 check(!(await page.isVisible("[data-act=rules-ok]")), "back on Today after confirming");
