@@ -242,6 +242,15 @@ r = await call2('PUT', '/files/photos/items/a.jpg', { token: O2, body: { content
 ok(r.s === 507 && /photo space/.test(r.j.error), 'photos stop at PHOTO_MB_TOTAL');
 await mf2.dispose();
 
+// a switch of Google client: GOOGLE_CLIENT_ID is a list; any listed client signs in, others don't
+const mf3 = new Miniflare({ modules: true, script: readFileSync('worker/rail-api.js', 'utf8'), compatibilityDate: '2026-08-01', d1Databases: ['DB'],
+  bindings: { GOOGLE_CLIENT_ID: 'new-client.apps.googleusercontent.com, ' + CID, OWNER_EMAIL: 'owner@example.com', SECRET: 's', __TEST_JWKS: [jwk] } });
+const sign3 = async aud => (await mf3.dispatchFetch('https://rail.test/auth/google', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ credential: await gtoken({ sub: 'o1', email: 'owner@example.com' }, { aud }) }) })).status;
+ok(await sign3('new-client.apps.googleusercontent.com') === 200, 'new Google client signs in');
+ok(await sign3(CID) === 200, 'old Google client still signs in during the switch');
+ok(await sign3('someone-else.apps.googleusercontent.com') === 401, 'unlisted Google client refused');
+await mf3.dispose();
+
 r = await call('DELETE', '/owner/github', { token: OT });
 r = await call('GET', '/me', { token: OT });
 ok(r.j.me.storage === 'account', 'owner can disconnect the repo');

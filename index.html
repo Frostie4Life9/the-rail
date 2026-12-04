@@ -936,7 +936,7 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <script src="cutout.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.03-d";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.04-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"]];
 const TYPES = {tee:"top",collared:"top",crewneck:"top",hoodie:"top",knit:"top",outerwear:"layer",
   trousers:"bottom",joggers:"bottom",shorts:"bottom",shoes:"shoes",socks:"socks",cap:"cap"};
@@ -957,7 +957,7 @@ const cfg = Object.assign({owner:"Frostie4Life9", repo:"the-rail-data", branch:"
 // Two ways to reach your data: "account" (Google sign-in, through the rail-api Worker; how friends use it) or
 // "github" (the owner's original path: a fine-grained token on this device, straight to the private data repo).
 const RAIL_API = "https://rail-api.skyfro04.workers.dev";
-const GCID = "961476018828-tkjmdic1fnrtr7jtfmb7ta9alrupn8km.apps.googleusercontent.com";   // must match GOOGLE_CLIENT_ID in wrangler.jsonc
+const GCID = "211568421361-rfta90ubrdr19dki5k170i4ocrimt8l6.apps.googleusercontent.com";   // The Rail's own Google client; must be first in GOOGLE_CLIENT_ID in wrangler.jsonc
 // An invite link looks like …/the-rail/?code=ABCD-1234: keep the code for the sign-in form and tidy the address bar.
 try {
   const qs = new URLSearchParams(location.search), c = (qs.get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");

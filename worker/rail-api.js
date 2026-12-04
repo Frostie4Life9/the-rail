@@ -38,7 +38,7 @@
      GET    /reports                      owner: -> {reports:[...], usage:{accounts, photo_mb}}
      DELETE /reports?id=                  owner: clears one (no id: clears all)
 
-   Variables: GOOGLE_CLIENT_ID, OWNER_EMAIL, OWNER_REPO, ALLOW_ORIGINS (comma list), MAX_ACCOUNTS, PHOTO_MB_TOTAL. Secrets: SECRET, GH_TOKEN (optional).
+   Variables: GOOGLE_CLIENT_ID (comma list: the app's current client first; older ones keep working during a switch), OWNER_EMAIL, OWNER_REPO, ALLOW_ORIGINS (comma list), MAX_ACCOUNTS, PHOTO_MB_TOTAL. Secrets: SECRET, GH_TOKEN (optional).
    Binding: DB (D1). */
 
 const FILES = ['wardrobe.json', 'fit-log.json', 'laundry.json'];
@@ -370,7 +370,7 @@ async function googleVerify(env, cred) {
   const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
   const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
   if (!ok) return null;
-  if (!GOOGLE_ISS.includes(pay.iss) || pay.aud !== String(env.GOOGLE_CLIENT_ID).trim() || !(pay.exp > Date.now() / 1000) || !pay.sub) return null;
+  if (!GOOGLE_ISS.includes(pay.iss) || !String(env.GOOGLE_CLIENT_ID).split(',').map(x => x.trim()).filter(Boolean).includes(pay.aud) || !(pay.exp > Date.now() / 1000) || !pay.sub) return null;
   return pay;
 }
 

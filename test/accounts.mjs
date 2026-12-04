@@ -11,7 +11,7 @@ import { webcrypto as crypto } from "node:crypto";
 const [outDir = "/tmp/accounts"] = process.argv.slice(2);
 fs.mkdirSync(outDir, { recursive: true });
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
-const CID = "961476018828-tkjmdic1fnrtr7jtfmb7ta9alrupn8km.apps.googleusercontent.com";
+const CID = "211568421361-rfta90ubrdr19dki5k170i4ocrimt8l6.apps.googleusercontent.com";
 
 const kp = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
 const jwk = { ...(await crypto.subtle.exportKey("jwk", kp.publicKey)), kid: "k1", alg: "RS256", use: "sig" };

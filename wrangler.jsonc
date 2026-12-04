@@ -9,9 +9,10 @@
     { "binding": "DB", "database_name": "rail", "database_id": "821def7a-20ee-486c-af6a-ae1cdfe2f67f" }
   ],
   "vars": {
-    // Public Google OAuth client ID (the same one Playback uses; both apps are on frostie4life9.github.io). Not a secret.
-    // Must match GCID in index.html.
-    "GOOGLE_CLIENT_ID": "961476018828-tkjmdic1fnrtr7jtfmb7ta9alrupn8km.apps.googleusercontent.com",
+    // Public Google OAuth client IDs, comma-separated. Not secrets. The first is The Rail's own client (Google Cloud project
+    // "The Rail") and must match GCID in index.html. The second is Playback's, which Rail used before Dec 2026; it's kept only
+    // so phones still on the old page can sign in while the update reaches them. Remove it after a few weeks.
+    "GOOGLE_CLIENT_ID": "211568421361-rfta90ubrdr19dki5k170i4ocrimt8l6.apps.googleusercontent.com,961476018828-tkjmdic1fnrtr7jtfmb7ta9alrupn8km.apps.googleusercontent.com",
     "OWNER_EMAIL": "skyfro04@gmail.com",
     "OWNER_REPO": "Frostie4Life9/the-rail-data",
     "OWNER_BRANCH": "main",

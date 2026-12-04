@@ -34,8 +34,8 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
     `Frostie4Life9/the-rail-data` once the Worker has a GitHub token: when the owner signs in on a phone that has the
     token form filled, the app hands that token to the Worker (`POST /owner/github`, sealed in D1 with AES-GCM from
     `SECRET`) and drops it from the phone. A `GH_TOKEN` secret, if set, wins. Until then the owner signs in only to manage
-    invites. Google client = Playback's (same origin); `GCID` in index.html
-    must match `GOOGLE_CLIENT_ID` in wrangler.jsonc. Workers Builds deploys the Worker when `worker/*` or `wrangler.jsonc`
+    invites. Google client = The Rail's own (Google Cloud project "The Rail", published, since Dec 4 2026); `GCID` in index.html
+    must be the first ID in `GOOGLE_CLIENT_ID` (a comma list) in wrangler.jsonc. Playback's old client is second, for the switch-over. Workers Builds deploys the Worker when `worker/*` or `wrangler.jsonc`
     change on main. Secrets (`SECRET`, `GH_TOKEN`) live only in Cloudflare.
   - **GitHub token** (the owner's original path, under "Owner: connect with a GitHub token" in Settings): a fine-grained
     token on the device, straight to `the-rail-data` (wardrobe.json, fit-log.json, laundry.json, photos/, tools/rail.py).
