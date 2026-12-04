@@ -191,10 +191,17 @@
     })();
     try { return await loading; } finally { loading = null; }
   }
+  // One run at a time: the live guide and the batch queue share this session, and ONNX Runtime won't run one
+  // session twice at once. Each caller waits its turn.
+  let turn = Promise.resolve();
   async function run(img, onProgress) {
     const { ort, s } = await load(onProgress);
-    const out = await s.run({ [s.inputNames[0]]: new ort.Tensor("float32", prep(img), [1, 3, S, S]) });
-    return norm(out[s.outputNames[0]].data);
+    const go = turn.then(async () => {
+      const out = await s.run({ [s.inputNames[0]]: new ort.Tensor("float32", prep(img), [1, 3, S, S]) });
+      return norm(out[s.outputNames[0]].data);
+    });
+    turn = go.catch(() => {});
+    return go;
   }
   async function cut(img, onProgress) { return refine(img, await run(img, onProgress)); }
 

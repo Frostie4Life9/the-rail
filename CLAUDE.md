@@ -97,7 +97,25 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   `style`. New types: polo, dressshirt, blazer, chinos, slacks, loafers, dressshoes, tie, belt; `typeOrder()` puts the
   dressy ones first in the camera chips and add sheet for dressier styles. Tests: `node test/styles.mjs <data>`,
   `node test/styles-ui.mjs <data> <out>`.
-- First visit (`setupHtml()` on Today): a 3-step card (add pieces with per-category counts → check rules → first fits) shown
+- Add a bunch (since 2026.12.04-m): `batchStart()` opens `openCamera(null, null, batch)`. The camera stays open; each shot is
+  colour-fixed, cropped and handed to `batchAdd()`; "Any piece" is the default chip (a picked chip sticks for the next shots).
+  Auto-shutter (`RailLive.autoShutter`, on by default, `rail.autoshoot`): fires once the verdict has been ready for 0.9 s, then
+  waits until the piece is gone or its shape/colour changes, and after re-arming waits for two fresh model runs (`L.runs`) so a
+  stale outline never fires on an empty frame. `batchWork()` processes shots one at a time (cut-out, colour, type guess, name);
+  `RailCut.run` is serialized so the live guide and the queue can share the session. Shots and results persist (Cache
+  `rail-batch` + `rail.batch` in localStorage) so a reload doesn't lose a session; Today shows "N photos waiting". Review grid
+  (`batchReview()`): the guess is the first type chip, alternatives one tap away, tap the photo to rename / recolour / keep
+  background / set dressiness, "Same as the one before?" flags doubles, Save all runs one `addItem` per piece.
+  Type guessing (`guess.js`, `RailGuess`): shape features of the cut-out's alpha + nearest neighbours among the owner's 67
+  cut-outs (packed into guess.js). Leave-one-out: right category 90%, exact type 76%, true type among the chips 91%.
+  Retrain after changing features/weights: `node test/guess.mjs --write` (fixture `test/fixtures/closet-masks.json` from cut/).
+  `RailGuess.nameFor(colour, type)` makes "Navy crewneck"; the single add sheet uses it too (name is optional now) and takes
+  the guessed type when no chip was tapped. Tests: `node test/guess.mjs`, `node test/live.mjs`,
+  `node test/bunch.mjs <data> <out>` (real model, fake camera clip: tee, gap, pants).
+- Photo uploads wait in Cache `rail-outbox` (`stashUpload()`), not as base64 in the localStorage queue (5 MB limit).
+- First visit (`setupHtml()` on Today): a 3-step card (add pieces with per-category counts, "Add a bunch" first → check rules
+  right on the card (`quickRulesHtml()`: styles, caps, weather town; changes there save `confirmed: false` until "These look
+  right") → first fits) shown
   while `inSetup()` (friends only): no fit logged yet and `setup_done` not set in wardrobe.json (the "hide this" link sets it via the
   `setupDone` op). Suggest fits names missing categories (`missingSlots()`). Test: `node test/onboarding.mjs <data> <out>`.
 - Share a fit (since 2026.12.04-l): a share button on each Today look, each Suggest fits look and each Diary entry opens
