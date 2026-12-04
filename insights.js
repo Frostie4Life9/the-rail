@@ -161,10 +161,95 @@
   }
   const SLOT_WORD = {top: "top", bottom: "pair of pants", shoes: "pair of shoes", layer: "jacket"};
 
+  /* ---- taste: how much a fit is made of the kinds of pieces the person actually reaches for */
+  const MIN_WORN = 6;         // fewer worn fits than this and there's no taste to go on: every good fit counts the same
+  function pieceSim(a, b) {
+    if (a.code === b.code) return 1;
+    const A = E.attrs(a), B = E.attrs(b);
+    const colour = A.fam === B.fam ? 1 : Math.abs(A.light - B.light) < .15 ? .35 : 0;
+    return .45 * colour + .25 * (a.type === b.type ? 1 : 0) + .15 * Math.max(0, 1 - Math.abs(A.level - B.level) / 1.5) + .15 * (!A.loud === !B.loud ? 1 : 0);
+  }
+  /** like(fit): how much a top/bottom/shoes combo is made of what the person wears. Each piece gets a wear rate smoothed
+   *  over the pieces like it in their closet (so a new pair of black jeans borrows from the pants they own that are most
+   *  like it), relative to the average for that slot; the fit's like is the geometric mean of its three. like.bar is the
+   *  like of a typical fit they've actually worn (the 25th percentile of their log): at or above it reads as "a fit you'd
+   *  likely wear". null when the log is too short to say. */
+  function taste(data) {
+    const all = (data.wardrobe && data.wardrobe.items) || [], by = {};
+    all.forEach(i => by[i.code] = i);
+    const wears = {}, worn = [];
+    ((data.log && data.log.worn) || []).forEach(f => {
+      const p = {};
+      (f.items || []).forEach(c => { const it = by[c]; if (it && CORE.includes(it.slot) && !p[it.slot]) { p[it.slot] = it; wears[c] = (wears[c] || 0) + 1; } });
+      if (CORE.every(s => p[s])) worn.push(p);
+    });
+    if (worn.length < MIN_WORN) return null;
+    const owned = {}; CORE.forEach(s => owned[s] = all.filter(i => i.slot === s && !i.retired && (!i.avoid || wears[i.code])));
+    const mean = {}; CORE.forEach(s => mean[s] = owned[s].reduce((a, i) => a + (wears[i.code] || 0), 0) / Math.max(1, owned[s].length));
+    const rate = new Map();
+    const r = it => {
+      if (rate.has(it.code)) return rate.get(it.code);
+      let num = 1, den = 1;   // a prior of one average piece: no evidence reads as average, one wear doesn't make a favourite
+      for (const q of owned[it.slot]) { const k = Math.pow(pieceSim(it, q), 4); num += k * (wears[q.code] || 0) / (mean[it.slot] || 1); den += k; }
+      const v = num / den; rate.set(it.code, v); return v;
+    };
+    const like = f => Math.cbrt(r(f.top) * r(f.bottom) * r(f.shoes));
+    const seen = worn.map(like).sort((a, b) => a - b);
+    like.bar = seen[Math.floor(seen.length / 4)];
+    like.n = worn.length;
+    return like;
+  }
+
+  /* ---- the weeks ahead: group days into kinds of weather so each kind is scored once */
+  function weatherKinds(days) {
+    const kinds = new Map();
+    (days || []).forEach(d => {
+      if (!d || d.hi == null || d.lo == null) return;
+      const wet = !!d.snow || (d.rain || 0) >= 50, k = d.snow ? "snow" : weatherWord({hi: d.hi}) + (wet ? "w" : "");
+      const g = kinds.get(k) || {n: 0, hi: 0, lo: 0, wind: 0, rain: 0, sn: 0, wet};
+      g.n++; g.sn += d.snow ? 1 : 0; g.hi += d.hi; g.lo += d.lo; g.wind += d.wind || 0; g.rain += d.rain || 0; kinds.set(k, g);
+    });
+    const total = [...kinds.values()].reduce((a, g) => a + g.n, 0);
+    return [...kinds.values()].map(g => ({days: g.n, share: g.n / total,
+      wx: {hi: Math.round(g.hi / g.n), lo: Math.round(g.lo / g.n), wind: g.wind / g.n, rain: g.wet ? Math.max(60, g.rain / g.n) : Math.min(30, g.rain / g.n), snow: g.sn * 2 > g.n}, wet: g.wet}))
+      .sort((a, b) => b.days - a.days);
+  }
+  /** Is a look dressed for this weather? Plain rules on the engine's own weather features (no jacket in the heat, no shorts
+   *  or sandals in the cold, nothing that spoils in the wet) rather than learned weights, so "ready for the weeks ahead"
+   *  means the same on every closet. Warmth is relative: within a little of the best the closet can do that day (the
+   *  engine calls a short-sleeve shirt a touch warm at 90°F, and on a 20°F day nothing may be truly warm enough).
+   *  pool: the closet's {top, bottom, shoes, layer} to measure that best against. */
+  function dressedFor(data, style, wx, pool) {
+    const ctx = E.prepare(empty(data), {today: "2026-01-01"}), sty = styleOf(style) ? style : undefined;
+    const o = {kind: "class", phase: "day", style: sty}, w = Object.assign({}, NEUTRAL_WX, wx), memo = new Map();
+    const feats = out => {
+      const k = [out.layer && out.layer.code, out.top.code, out.bottom.code, out.shoes.code].join("|");
+      if (!memo.has(k)) memo.set(k, E.outfitFeats(ctx, o, w, out) || {});
+      return memo.get(k);
+    };
+    // the least too-cold and least too-warm the closet manages (tops and layers decide it; any bottom and shoes will do)
+    let cold = Infinity, warm = Infinity;
+    const b0 = pool.bottom.find(b => b.type !== "shorts") || pool.bottom[0], s0 = pool.shoes.find(x => !E.attrs(x).openToe) || pool.shoes[0];
+    if (b0 && s0) for (const top of pool.top) for (const layer of [null].concat(pool.layer)) {
+      const F = feats({top, layer, bottom: b0, shoes: s0});
+      cold = Math.min(cold, F.warmDef || 0); if (!F.layerHot) warm = Math.min(warm, F.topTooWarm || 0);
+    }
+    return out => {
+      const F = feats(out);
+      return !((F.warmDef || 0) > cold + .5 || (F.overdressed || 0) > .6 || (F.topTooWarm || 0) > warm + .3 || F.layerHot || F.shortsCold
+        || F.openToeCold || F.wetSuede || F.wetLight || F.linenCold || F.bootsHot);
+    };
+  }
+  const kindWord = k => k.wx.snow ? "snowy" : k.wet ? (k.wx.hi < 40 ? "cold, wet" : "rainy") : weatherWord(k.wx);
+  const weatherWord = wx => wx.hi < 40 ? "cold" : wx.hi < 55 ? "chilly" : wx.hi < 70 ? "mild" : wx.hi < 84 ? "warm" : "hot";
+
   /** The pieces that would unlock the most new good fits, best first, plus essentials the closet is missing outright.
-   *  Returns {picks: [{name, type, slot, colour, styles, adds, revives: [codes], partners: [codes], score}], essentials: [...]}.
-   *  adds = new good fits across the person's styles; revives = pieces that have no good fit today and would get one. */
-  function nextBuy(data, {styles = ["casual"], weights, rules, n = 5} = {}) {
+   *  opts: styles, weights, rules, n; mix = {style: share of days} (defaults to even); days = [{hi, lo, rain, snow, wind}]
+   *  for the weeks ahead (forecast, then last year's same dates), used to rank pieces that fill a gap soon.
+   *  Returns {picks, essentials, taste: n worn fits used | 0, season: [{word, days, have}] | null}. Each pick:
+   *  {name, type, slot, colour, styles, adds (every new good fit), likely (new good fits close to ones you wear; = adds
+   *   without taste), revives: [codes], partners: [codes], soon: {word, days, have, adds} | null, score, word}. */
+  function nextBuy(data, {styles = ["casual"], weights, rules, n = 5, days, mix} = {}) {
     styles = styles.length ? styles : ["casual"];
     const items = live(data), essentials = [];
     const has = slot => items.some(i => i.slot === slot);
@@ -182,53 +267,103 @@
     }
     if (!items.some(i => i.slot === "layer")) essentials.push({slot: "layer", text: "A jacket for cold days. Nothing in your closet layers over a fit yet."});
 
+    const like = taste(data), L = f => like ? Math.min(1, like(f) / like.bar) : 1;
+    const kinds = weatherKinds(days), season = kinds.length ? kinds : null;
+    const share = {}; styles.forEach(s => share[s] = (mix && mix[s] != null ? mix[s] : 1)); 
+    const shareSum = styles.reduce((a, s) => a + share[s], 0) || 1;
+    const seasonOut = season ? season.map(k => ({word: kindWord(k), hi: k.wx.hi, days: k.days, have: 0})) : null;
+    const key3 = f => f.top.code + "|" + f.bottom.code + "|" + f.shoes.code;
+
     const res = new Map();
     for (const st of styles) {
       const score = scorer(data, {style: st, weights}), pool = poolOf(items, st);
       const base = grid(score, pool);
-      const goodBefore = new Set(base.filter(f => f.s >= GOOD).map(f => f.top.code + "|" + f.bottom.code + "|" + f.shoes.code));
+      const goodBefore = new Set(base.filter(f => f.s >= GOOD).map(key3));
       const perBefore = {};
       base.filter(f => f.s >= GOOD).forEach(f => [f.top, f.bottom, f.shoes, f.layer].forEach(it => { if (it) perBefore[it.code] = 1; }));
+
+      // the weeks ahead: for each kind of weather, which combos are good AND dressed for it (some layer choice, or none,
+      // within 1.2 of the best the closet can do that day), and how many fits you'd likely wear it already has.
+      const wk = (season || []).map(k => {
+        const dressed = dressedFor(data, st, k.wx, pool);
+        const ready = (f, layers) => layers.some(l => { const o = {top: f.top, layer: l, bottom: f.bottom, shoes: f.shoes}; return dressed(o) && score(o) >= GOOD; });
+        const okBefore = new Set(), haveL = [];
+        base.forEach(f => { if (f.s >= GOOD && ready(f, [null].concat(pool.layer))) { okBefore.add(key3(f)); haveL.push(L(f)); } });
+        const have = haveL.reduce((a, v) => a + v, 0);
+        return {k, ready, okBefore, have};
+      });
+      wk.forEach((w, j) => seasonOut[j].have += w.have * share[st] / shareSum);
+
       const cands = CATALOG.filter(c => c.styles.includes(st) && !owned(items, c) && inStyle(c, st));
       cands.forEach((c, i) => {
         const x = Object.assign({code: "cand-" + st + "-" + i}, c);
-        let g;
+        let g, sub, y = null;
         if (c.pair) {
           // a suit: every good fit that wears the new jacket or the new trousers
-          const y = Object.assign({code: "cand-" + st + "-" + i + "b"}, c.pair);
-          g = grid(score, Object.assign({}, pool, {layer: pool.layer.concat([x]), bottom: pool.bottom.concat([y])}))
-            .filter(f => f.s >= GOOD && (f.layer === x || f.bottom === y));
-          g.forEach(f => { if (f.bottom === y) f.bottom = x; });   // count the suit once in its partners
+          y = Object.assign({code: "cand-" + st + "-" + i + "b"}, c.pair);
+          sub = Object.assign({}, pool, {layer: pool.layer.concat([x]), bottom: pool.bottom.concat([y])});
+          g = grid(score, sub).filter(f => f.s >= GOOD && (f.layer === x || f.bottom === y));
         } else if (c.slot === "layer") {
           // A layer doesn't make new outfits, it finishes ones that weren't quite there: count the combos it turns from
           // clearly not good into clearly good. (Layers you need for the cold are an essential, above.)
-          g = grid(score, Object.assign({}, pool, {layer: pool.layer.concat([x])}))
-            .filter(f => f.s >= GOOD + .3 && f.layer === x && !goodBefore.has(f.top.code + "|" + f.bottom.code + "|" + f.shoes.code)
+          sub = Object.assign({}, pool, {layer: pool.layer.concat([x])});
+          g = grid(score, sub)
+            .filter(f => f.s >= GOOD + .3 && f.layer === x && !goodBefore.has(key3(f))
               && score({top: f.top, bottom: f.bottom, shoes: f.shoes}) < GOOD - .3);
-        } else g = grid(score, Object.assign({}, pool, {[c.slot]: [x]})).filter(f => f.s >= GOOD);
+        } else { sub = Object.assign({}, pool, {[c.slot]: [x]}); g = grid(score, sub).filter(f => f.s >= GOOD); }
+
+        // the weeks ahead: combos this piece makes ready for each kind of weather that weren't ready before. A layer counts
+        // here whenever it makes a combo work for the day (a warm coat in December), not only when it rescues the look.
+        let gain = 0, soon = null;
+        const layers = [null].concat(sub.layer), solo = c.slot === "layer" && !c.pair;
+        const combos = !wk.length ? [] : solo ? base : grid(score, sub).filter(f => f.top === x || f.bottom === x || f.bottom === y || f.shoes === x);
+        wk.forEach(w => {
+          let add = 0;
+          for (const f of combos) {
+            if (w.okBefore.has(key3(f)) || !w.ready(f, solo ? [x] : layers)) continue;
+            add += L(f);
+          }
+          // diminishing returns: the first few fits for a kind of day are worth far more than the twentieth
+          const v = w.k.share * (Math.log1p(w.have + add) - Math.log1p(w.have));
+          gain += v;
+          if (add >= .5 && (!soon || v > soon.v)) soon = {v, word: kindWord(w.k), hi: w.k.wx.hi, days: w.k.days, have: Math.round(w.have), adds: Math.round(add)};
+        });
+
+        const likely = g.reduce((a, f) => a + L(f), 0);   // a soft count: a fit unlike anything you wear counts as part of one
+        if (c.pair) g.forEach(f => { if (f.bottom === y) f.bottom = x; });   // count the suit once in its partners
         const partners = {}, revive = new Set();
-        g.forEach(f => [f.top, f.bottom, f.shoes, f.layer].forEach(p => {
-          if (!p || p === x) return;
-          partners[p.code] = (partners[p.code] || 0) + 1;
-          if (!perBefore[p.code] && (styleOf(st) || E.attrs(p).level < 4.75)) revive.add(p.code);
-        }));
-        const key = c.label || c.name, r = res.get(key) || {name: key, type: c.pair ? "suit" : c.type, slot: c.slot, colour: c.colour, styles: [], adds: 0, revives: new Set(), partners: {}};
-        r.styles.push(st); r.adds += g.length; revive.forEach(v => r.revives.add(v));
+        g.forEach(f => {
+          [f.top, f.bottom, f.shoes, f.layer].forEach(p => {
+            if (!p || p === x) return;
+            partners[p.code] = (partners[p.code] || 0) + 1;
+            if (!perBefore[p.code] && (styleOf(st) || E.attrs(p).level < 4.75)) revive.add(p.code);
+          });
+        });
+        const key = c.label || c.name, r = res.get(key) || {name: key, type: c.pair ? "suit" : c.type, slot: c.slot, colour: c.colour, styles: [], adds: 0, likely: 0, gain: 0, soon: null, revives: new Set(), partners: {}};
+        const sh = share[st] / shareSum;
+        r.styles.push(st); r.adds += g.length; r.likely += likely; r.gain += sh * gain;
+        if (soon && (!r.soon || soon.v * sh > r.soon.v)) r.soon = Object.assign(soon, {v: soon.v * sh});
+        revive.forEach(v => r.revives.add(v));
         Object.keys(partners).forEach(k => r.partners[k] = (r.partners[k] || 0) + partners[k]);
         res.set(key, r);
       });
     }
-    const picks = [...res.values()].filter(r => r.adds > 0).map(r => {
+    const picks = [...res.values()].filter(r => r.adds > 0 || r.gain > 0).map(r => {
       // what it goes with: tops, pants and shoes first (a jacket goes with nearly everything, so it says least)
       const isLayer = c => { const it = items.find(i => i.code === c); return it && it.slot === "layer" ? 1 : 0; };
       const partners = Object.keys(r.partners).sort((a, b) => isLayer(a) - isLayer(b) || r.partners[b] - r.partners[a]);
-      return {name: r.name, type: r.type, slot: r.slot, colour: r.colour, styles: r.styles, adds: r.adds, revives: [...r.revives], partners,
-        score: r.adds + 3 * r.revives.size, word: r.type === "suit" ? "suit" : SLOT_WORD[r.slot]};
-    }).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+      // Ranking: fits you'd likely wear (a few points for a piece that gives a stranded piece its first fit), and when the
+      // weeks ahead are known, how much it fills the kinds of day the closet is short on, which can double the score.
+      const base = r.likely + 3 * r.revives.size;
+      const score = season ? base * (.5 + 3 * r.gain) + 40 * r.gain : base;
+      const soon = r.soon && r.soon.v > .02 ? {word: r.soon.word, hi: r.soon.hi, days: r.soon.days, have: r.soon.have, adds: r.soon.adds} : null;
+      return {name: r.name, type: r.type, slot: r.slot, colour: r.colour, styles: r.styles, adds: r.adds, likely: Math.round(r.likely), gain: +r.gain.toFixed(4), soon,
+        revives: [...r.revives], partners, score: +score.toFixed(2), word: r.type === "suit" ? "suit" : SLOT_WORD[r.slot]};
+    }).filter(p => p.likely > 0 || p.soon).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
     // one per kind of piece in the top few, so the list isn't five tees
     const seen = {}, out = [];
     for (const p of picks) { const k = p.type; if ((seen[k] || 0) >= 1 && out.length < n) continue; seen[k] = (seen[k] || 0) + 1; out.push(p); if (out.length >= n) break; }
-    return {picks: out, essentials};
+    return {picks: out, essentials, taste: like ? like.n : 0, season: seasonOut && seasonOut.map(s => Object.assign(s, {have: Math.round(s.have)}))};
   }
 
   /* ------------------------------------------------------------------ forgotten pieces */
@@ -472,5 +607,5 @@
     return c.test ? c.test(o, {usual}) : codes.includes(must);
   }
 
-  return {looks, pieceFits, nextBuy, forgotten, costPerWear, pack, quotas, challenge, meets, inStyle, CATALOG, CHALLENGES, LOOK, WEATHER, GOOD, WEATHER_PRESETS, textureOf};
+  return {looks, pieceFits, nextBuy, forgotten, costPerWear, pack, quotas, challenge, meets, inStyle, taste, weatherKinds, CATALOG, CHALLENGES, LOOK, WEATHER, GOOD, WEATHER_PRESETS, textureOf};
 });

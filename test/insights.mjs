@@ -112,6 +112,23 @@ for (const c of C.all) {
   ok(again && again.id === ch.id && again.done, `challenge: logging a fit that meets "${ch.text}" marks it done`);
 }
 
+// next buy: taste and the weeks ahead
+{
+  const cold = Array.from({length: 30}, (_, i) => ({hi: 30 + (i % 5) * 3, lo: 15 + (i % 5) * 2, rain: i % 7 ? 10 : 70, snow: i % 7 === 0, wind: 8}));
+  const hot = Array.from({length: 30}, (_, i) => ({hi: 86 + (i % 4) * 2, lo: 60, rain: 0, snow: false, wind: 5}));
+  for (const c of C.all) {
+    const data = C.dataOf(c), opts = {styles: c.styles, rules: c.rules, n: 8};
+    const plain = I.nextBuy(data, opts), inCold = I.nextBuy(data, Object.assign({days: cold}, opts)), inHeat = I.nextBuy(data, Object.assign({days: hot}, opts));
+    ok(plain.season === null && inCold.season && inCold.season.reduce((a, k) => a + k.days, 0) === 30, `${c.id}: the weeks ahead are grouped into kinds of day (${inCold.season.map(k => k.days + " " + k.word).join(", ")})`);
+    ok(plain.picks.every(p => p.likely <= p.adds), `${c.id}: fits you'd likely wear never outnumber the new fits`);
+    if (!data.log.worn.length) ok(plain.taste === 0 && plain.picks.every(p => p.likely === p.adds), `${c.id}: no worn log, so every new fit counts`);
+    const rank = (r, test) => { const i = r.picks.findIndex(test); return i < 0 ? 99 : i; };
+    const warmLayer = p => p.slot === "layer" || /sweater|knit|crewneck|hoodie|quarter-zip/i.test(p.name);
+    ok(rank(inCold, warmLayer) <= rank(inHeat, warmLayer), `${c.id}: a warm piece ranks at least as high before a cold month as before a hot one (${rank(inCold, warmLayer)} vs ${rank(inHeat, warmLayer)})`);
+    ok(!inHeat.picks.some(p => p.soon && p.slot === "layer" && !p.pair), `${c.id}: no jacket is called ready for a hot month`);
+  }
+}
+
 // the real closet
 const dir = process.argv[2];
 if (dir) {
@@ -122,6 +139,11 @@ if (dir) {
   const nb = I.nextBuy(data, {styles: ["casual"], rules: {cap: "always"}});
   ok(Date.now() - t < 2000, `next buy runs in ${Date.now() - t} ms`);
   ok(nb.picks.length >= 3, "next buy: " + nb.picks.map(p => `${p.name} +${p.adds}`).join(", "));
+  ok(nb.taste >= 6 && nb.picks.every(p => p.likely <= p.adds) && nb.picks.some(p => p.likely < p.adds), `next buy uses his ${nb.taste} worn fits: ` + nb.picks.map(p => `${p.name} ${p.likely} of ${p.adds}`).join(", "));
+  const dec = Array.from({length: 30}, (_, i) => ({hi: 30 + (i % 6) * 3, lo: 14 + (i % 6) * 2, rain: i % 5 ? 10 : 70, snow: i % 5 === 0, wind: 8}));
+  t = Date.now();
+  const nbDec = I.nextBuy(data, {styles: ["casual"], rules: {cap: "always"}, days: dec});
+  ok(Date.now() - t < 3000 && nbDec.season, `next buy with a December month ahead runs in ${Date.now() - t} ms: ` + nbDec.picks.map(p => `${p.name}${p.soon ? ` (+${p.soon.adds} ${p.soon.word})` : ""}`).join(", "));
   t = Date.now();
   const pk = I.pack(data, {days: 5, weather: W.cool, rules: {cap: "always"}});
   ok(Date.now() - t < 2000 && pk.plan.length === 5, `pack 5 days cool: ${pk.pieces.length} pieces, ${pk.fits} fits in ${Date.now() - t} ms`);
