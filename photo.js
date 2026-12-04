@@ -20,7 +20,7 @@
 
   /* Colour of a rectangle {x, y, w, h} in 0-1 coordinates (inset by `inset` on each side), plus how even it is.
      Paper often covers only part of the box (the rest is sheet or floor), so we read the brightest cluster in it:
-     the pixels within 12% of the box's 90th-percentile brightness. `fill` is how much of the box that cluster covers.
+     the pixels within 5% of the box's 95th-percentile brightness (a light bed sheet can be only ~10% darker than paper). `fill` is how much of the box that cluster covers.
      Mixing paper with a green sheet in a plain median is what tinted early photos. */
   function sample(img, rect, inset = 0.15) {
     const { width: W, height: H, data } = img;
@@ -33,8 +33,8 @@
     }
     if (!px.length) return null;
     const med = a => { const s = a.slice().sort((p, q) => p - q); return s[s.length >> 1]; };
-    const Ls = px.map(p => p[3]).sort((a, b) => a - b), p90 = Ls[Math.floor((Ls.length - 1) * 0.9)];
-    const top = px.filter(p => p[3] >= p90 * 0.88), L = top.map(p => p[3]);
+    const Ls = px.map(p => p[3]).sort((a, b) => a - b), p95 = Ls[Math.floor((Ls.length - 1) * 0.95)];
+    const top = px.filter(p => p[3] >= p95 * 0.95), L = top.map(p => p[3]);
     const mean = L.reduce((a, b) => a + b, 0) / L.length;
     const sd = Math.sqrt(L.reduce((a, b) => a + (b - mean) * (b - mean), 0) / L.length);
     return { rgb: [0, 1, 2].map(k => med(top.map(p => p[k]))), luma: med(L), cv: mean ? sd / mean : 1, n: px.length, fill: top.length / px.length,
@@ -93,7 +93,7 @@
      Returns {img, how: 'paper' | 'auto', why?, gains}. */
   function correct(img, ref) {
     if (ref) {
-      const s = sample(img, ref), whole = sample(img, { x: 0, y: 0, w: 1, h: 1 }, 0), p = paperLike(s, whole && whole.luma);
+      const s = sample(img, ref), whole = sample(img, { x: 0, y: 0, w: 1, h: 1 }, 0), p = paperLike(s, whole && whole.all);
       if (p.ok) { const gains = gainsFrom(s.rgb); return { img: applyGains(img, gains), how: "paper", gains }; }
       const gains = grayWorldGains(img);
       return { img: applyGains(img, gains), how: "auto", why: p.why, gains };

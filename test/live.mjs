@@ -83,5 +83,25 @@ ok(/Hold still/.test(L.verdict(moved, p, pc).say), "moving: hold still");
 const c = L.cropOf(pc);
 ok(c.x >= 0 && c.y >= 0 && c.x + c.w <= 1 && c.y + c.h <= 1 && c.x <= pc.box[0] && c.y + c.h >= pc.box[3], "crop covers the piece, inside the frame");
 
+// 11. tilted paper on a LIGHT green sheet (Skyler's bed): the read-box is all paper, and the sheet isn't paper
+{
+  const data = new Uint8ClampedArray(W * H * 4), isPaper = new Uint8Array(W * H); let seed = 5;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 8, cxp = 66, cyp = 100, a = 0.5;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, u = (x - cxp) * Math.cos(a) + (y - cyp) * Math.sin(a), v = -(x - cxp) * Math.sin(a) + (y - cyp) * Math.cos(a);
+    const tee = x >= 20 && x < 70 && y >= 12 && y < 72, pap = Math.abs(u) < 13 && Math.abs(v) < 9;
+    const c = pap ? [240, 230, 228] : tee ? [40, 40, 44] : [205, 212, 192];
+    isPaper[i] = pap ? 1 : 0; data.set([c[0] + rnd(), c[1] + rnd(), c[2] + rnd(), 255], i * 4);
+  }
+  const pp = L.findPaper({ data, width: W, height: H });
+  ok(pp, "tilted paper on a light sheet: found");
+  if (pp) {
+    let inside = 0, all = 0;
+    for (let y = Math.ceil(pp.rect.y * H); y < Math.floor((pp.rect.y + pp.rect.h) * H); y++) for (let x = Math.ceil(pp.rect.x * W); x < Math.floor((pp.rect.x + pp.rect.w) * W); x++) { all++; inside += isPaper[y * W + x]; }
+    ok(all > 0 && inside === all, `read-box is all paper (${inside}/${all})`);
+    ok(pp.area < 0.05, `the light sheet isn't counted as paper (area ${pp.area.toFixed(3)})`);
+  }
+}
+
 console.log(`live: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

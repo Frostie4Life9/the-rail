@@ -942,7 +942,7 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <script src="live.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.04-d";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.04-e";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"]];
 const TYPES = {tee:"top",collared:"top",crewneck:"top",hoodie:"top",knit:"top",outerwear:"layer",
   trousers:"bottom",joggers:"bottom",shorts:"bottom",shoes:"shoes",socks:"socks",cap:"cap"};
@@ -2206,7 +2206,7 @@ function openCamera(type, file) {
       // tap the photo: use that spot as white
       if (!canvas.hidden && e.target === canvas) {
         const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-        const s = RailPhoto.sample(st.orig, RailPhoto.tapRect(x, y, st.orig), 0), whole = RailPhoto.sample(st.orig, {x: 0, y: 0, w: 1, h: 1}, 0), p = RailPhoto.paperLike(s, whole && whole.luma);
+        const s = RailPhoto.sample(st.orig, RailPhoto.tapRect(x, y, st.orig), 0), whole = RailPhoto.sample(st.orig, {x: 0, y: 0, w: 1, h: 1}, 0), p = RailPhoto.paperLike(s, whole && whole.all);
         if (!p.ok) { toast(p.why === "too dark" ? "That spot's too dark. Tap something plain white." : "That's not white enough. Tap something plain white."); return; }
         const res = fix(RailPhoto.tapRect(x, y, st.orig));
         if (res.how === "paper") { st.how = "tap"; review(); }

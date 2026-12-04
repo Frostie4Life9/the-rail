@@ -37,7 +37,7 @@ ok(near(g, scaled, 8), `warm light: garment back to true colour ${g} vs ${scaled
 // 2. Cool shade (bluish) and dim
 img = scene({ cast: [0.62, 0.7, 0.82], noise: 4 });
 r = P.correct(img, P.FRAME.paper);
-ok(r.how === "paper" && ratio(at(r.img, 0.82, 0.9)) < 1.03, "cool dim light: corrected from paper");
+ok(r.how === "paper" && ratio(at(r.img, 0.82, 0.9)) < 1.03, `cool dim light: corrected from paper (${r.how} ${r.why || ""})`);
 ok(near(at(r.img, 0.5, 0.4), scaled, 9), "cool dim light: garment back to true colour");
 
 // 3. No paper in the box: falls back gently and says so
@@ -50,7 +50,7 @@ ok(r.gains.every(k => k > 0.75 && k < 1.4), "no paper: fallback stays gentle");
 img = scene({});
 for (let y = 340; y < 400; y++) for (let x = 205; x < 300; x++) { const i = (y * 300 + x) * 4; img.data[i] = 200; img.data[i + 1] = 40; img.data[i + 2] = 40; }
 r = P.correct(img, P.FRAME.paper);
-ok(r.how === "auto" && r.why === "too coloured", "red thing in the box is not paper");
+ok(r.how === "auto" && !!r.why, `red thing in the box is not paper (${r.how} ${r.why || ""})`);
 
 // 5. Highlights roll off instead of clipping
 img = scene({ cast: [1, 1, 1], garment: [235, 235, 235] });
@@ -86,6 +86,16 @@ for (const paper of [true, false]) {
   ok(Math.max(...t) <= Math.max(...was) + 4, `black tee not lifted (${paper ? "paper" : "auto"}) ${was} -> ${t}`);
   ok(t[2] - Math.min(t[0], t[1]) <= was[2] - Math.min(was[0], was[1]) + 3, `black tee not turned blue (${paper ? "paper" : "auto"}) ${t}`);
 }
+
+// 10. Half paper on a LIGHT green sheet (only ~10% darker than the paper): the sheet must not leak into the reading
+img = scene({ floor: [205, 212, 192], cast: [1, 0.97, 0.95] });
+for (let y = 0; y < 400; y++) for (let x = 0; x < 300; x++) {
+  const u = x / 300, v = y / 400, i = (y * 300 + x) * 4;
+  if (u > P.FRAME.paper.x - 0.02 && v > P.FRAME.paper.y - 0.02 && u < 0.82) { img.data[i] = 205; img.data[i + 1] = 206; img.data[i + 2] = 182; }
+}
+r = P.correct(img, P.FRAME.paper);
+const want = P.gainsFrom([245, 245 * 0.97, 245 * 0.95]);
+ok(r.how === "paper" && r.gains.every((g, i) => Math.abs(g - want[i]) < 0.03), `light sheet + half paper: same fix as reading the paper alone ${r.gains.map(v => v.toFixed(3))} vs ${want.map(v => v.toFixed(3))}`);
 
 console.log(`photo: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

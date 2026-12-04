@@ -54,37 +54,45 @@
      most of the piece is the piece itself (a white tee), not paper. Returns null or
      {quad: [[x,y]x4] in 0-1, area: fraction of the frame, rect: {x,y,w,h} inner box to read the colour from}. */
   function findPaper(img, mask) {
-    const { width: W, height: H, data } = img, N = W * H, L = new Float32Array(N), on = new Uint8Array(N);
-    for (let i = 0; i < N; i++) L[i] = luma(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
-    const sorted = Array.from(L).sort((a, b) => a - b), med = sorted[N >> 1], p98 = sorted[Math.floor(N * 0.98)];
-    const thr = Math.max(105, p98 * 0.8, med * 1.18);
+    const { width: W, height: H, data } = img, N = W * H, L = new Float32Array(N), neutral = new Uint8Array(N);
     for (let i = 0; i < N; i++) {
-      if (L[i] < thr) continue;
       const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2], hi = Math.max(r, g, b), lo = Math.min(r, g, b);
-      if ((hi - lo) / hi < 0.2) on[i] = 1;
+      L[i] = luma(r, g, b); neutral[i] = hi > 0 && (hi - lo) / hi < 0.2 ? 1 : 0;
     }
-    const C = components(on, W, H);
+    const sorted = Array.from(L).sort((a, b) => a - b), med = sorted[N >> 1], p99 = sorted[Math.floor(N * 0.99)];
     let maskArea = 0; if (mask) for (let i = 0; i < N; i++) maskArea += mask[i];
+    // Paper is the brightest thing, but a light bed sheet can be only ~10% darker: at a loose threshold the two merge
+    // into one big blob. So try a few thresholds, tightest first, and keep the most paper-like blob any of them gives.
     let best = null;
-    for (let id = 1; id < C.sizes.length; id++) {
-      const size = C.sizes[id], area = size / N;
-      if (area < 0.006 || area > 0.3) continue;
-      const q = quadOf(C.lab, id, W, H), [x0, y0, x1, y1] = C.boxes[id];
-      const fill = Math.max(size / Math.max(1, shoelace(q)), size / ((x1 - x0 + 1) * (y1 - y0 + 1)));
-      if (fill < 0.72) continue;                              // not a rectangle: a white garment, a lamp, a reflection
-      if (mask && maskArea) {                                 // most of the piece is this blob: it's the piece
-        let inMask = 0; for (let i = 0; i < N; i++) if (C.lab[i] === id && mask[i]) inMask++;
-        if (inMask > maskArea * 0.5) continue;
+    for (const k of [0.94, 0.9, 0.86, 0.8]) {
+      const thr = Math.max(105, p99 * k, med * 1.06), on = new Uint8Array(N);
+      for (let i = 0; i < N; i++) if (L[i] >= thr && neutral[i]) on[i] = 1;
+      const C = components(on, W, H);
+      for (let id = 1; id < C.sizes.length; id++) {
+        const size = C.sizes[id], area = size / N;
+        if (area < 0.006 || area > 0.3) continue;
+        const q = quadOf(C.lab, id, W, H), [x0, y0, x1, y1] = C.boxes[id];
+        const fill = Math.max(size / Math.max(1, shoelace(q)), size / ((x1 - x0 + 1) * (y1 - y0 + 1)));
+        if (fill < 0.72) continue;                            // not a rectangle: a white garment, a lamp, a reflection
+        if (mask && maskArea) {                               // most of the piece is this blob: it's the piece
+          let inMask = 0; for (let i = 0; i < N; i++) if (C.lab[i] === id && mask[i]) inMask++;
+          if (inMask > maskArea * 0.5) continue;
+        }
+        const score = size * fill * fill;
+        if (!best || score > best.score) best = { id, lab: C.lab, score, q, box: C.boxes[id], area, fill };
       }
-      const score = size * fill;
-      if (!best || score > best.score) best = { id, score, q, box: C.boxes[id], area, fill };
     }
     if (!best) return null;
-    const [x0, y0, x1, y1] = best.box, w = x1 - x0 + 1, h = y1 - y0 + 1;
+    // where to read the colour: a square in the middle of the paper's own pixels, well clear of its edges, like a tap
+    // on the paper but bigger. (Reading the middle of its bounding box picked up bed sheet when the paper was tilted.)
+    let cx = 0, cy = 0, n = 0;
+    for (let i = 0; i < N; i++) if (best.lab[i] === best.id) { const x = i % W; cx += x; cy += (i - x) / W; n++; }
+    cx = cx / n + 0.5; cy = cy / n + 0.5;
+    const half = Math.max(1, Math.sqrt(n) * 0.3);
     return {
       quad: best.q.map(([x, y]) => [x / W, y / H]), area: best.area, fill: best.fill,
-      rect: { x: (x0 + w * 0.2) / W, y: (y0 + h * 0.2) / H, w: w * 0.6 / W, h: h * 0.6 / H },
-      grid: { lab: C.lab, id: best.id, W, H },
+      rect: { x: (cx - half) / W, y: (cy - half) / H, w: 2 * half / W, h: 2 * half / H },
+      grid: { lab: best.lab, id: best.id, W, H },
     };
   }
 
