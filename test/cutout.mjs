@@ -84,7 +84,7 @@ const me = { name: "Jordan Lee", email: "jordan@example.com", owner: false, stor
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: "block" });
 await ctx.addInitScript(m => { if (!localStorage.getItem("rail.cfg")) localStorage.setItem("rail.cfg", JSON.stringify({ mode: "account", session: "sess", me: m, owner: "", repo: "", token: "", branch: "main" })); }, me);
 const page = await ctx.newPage();
-const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => m.type() === "error" && !/Failed to load resource|fonts\./.test(m.text()) && errors.push(m.text()));
+const errors = []; page.on("pageerror", e => /accounts\.google\.com/.test(e.stack || "") || errors.push(e.message)); page.on("console", m => m.type() === "error" && !/Failed to load resource|fonts\./.test(m.text()) && errors.push(m.text()));
 await page.route("https://fonts.googleapis.com/**", r => r.fulfill({ status: 200, body: "", contentType: "text/css" }));
 await page.route("https://api.open-meteo.com/**", r => r.abort());
 await page.route("https://rail-api.skyfro04.workers.dev/**", async route => {

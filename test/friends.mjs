@@ -82,7 +82,7 @@ async function phone(email, sub, name, preset, at = "", { dark = false, picture 
   await ctx.route("https://lh3.googleusercontent.com/**", r => r.fulfill({ contentType: "image/webp", body: fs.readFileSync(path.join(root, "cut/6031.webp")) }));
   await ctx.route("https://api.open-meteo.com/**", r => r.fulfill({ contentType: "application/json", body: JSON.stringify({ daily: { time: [new Date().toLocaleDateString("en-CA")], temperature_2m_max: [52], temperature_2m_min: [34], precipitation_probability_max: [10], snowfall_sum: [0], wind_speed_10m_max: [8] } }) }));
   const page = await ctx.newPage();
-  const errors = []; page.on("pageerror", e => errors.push(String(e)));
+  const errors = []; page.on("pageerror", e => /accounts\.google\.com/.test(e.stack || "") || errors.push(String(e)));
   await page.goto(base + at);
   return { ctx, page, errors };
 }

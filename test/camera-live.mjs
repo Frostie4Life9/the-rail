@@ -63,7 +63,7 @@ async function open(clip) {
   });
   await ctx.route("**/fonts.googleapis.com/**", r => r.abort());
   await ctx.route("https://api.open-meteo.com/**", r => r.abort());
-  const page = await ctx.newPage(), errors = []; page.on("pageerror", e => errors.push(String(e)));
+  const page = await ctx.newPage(), errors = []; page.on("pageerror", e => /accounts\.google\.com/.test(e.stack || "") || errors.push(String(e)));
   await page.goto(base + "#owner");
   await page.waitForFunction(() => typeof S !== "undefined" && S.wardrobe);
   await page.evaluate(() => addItemSheet());

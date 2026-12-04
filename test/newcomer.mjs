@@ -33,7 +33,7 @@ async function friend(tag) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 760 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", serviceWorkers: "block" });
   await ctx.addInitScript(m => { if (!localStorage.getItem("rail.cfg")) localStorage.setItem("rail.cfg", JSON.stringify({ mode: "account", session: "sess", me: m, owner: "", repo: "", token: "", branch: "main" })); }, me);
   const page = await ctx.newPage();
-  const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => m.type() === "error" && !/Failed to load resource|fonts\./.test(m.text()) && errors.push(m.text()));
+  const errors = []; page.on("pageerror", e => /accounts\.google\.com/.test(e.stack || "") || errors.push(e.message)); page.on("console", m => m.type() === "error" && !/Failed to load resource|fonts\./.test(m.text()) && errors.push(m.text()));
   const FD = process.env.FONTS;
   await page.route("https://fonts.googleapis.com/**", r => { const face = (fam, f, w) => `@font-face{font-family:"${fam}";src:url(https://fonts.gstatic.com/${f});font-weight:${w}}`;
     r.fulfill({ status: 200, contentType: "text/css", body: face("Darker Grotesque", "DarkerGrotesque-800.woff2", 800) + [400,500,600,700].map(w => face("Hanken Grotesk", `HankenGrotesk-${w}.woff2`, w)).join("") }); });

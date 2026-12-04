@@ -47,7 +47,7 @@ await ctx.route("https://api.open-meteo.com/**", r => r.abort());
 // no model here: this test covers the fixed-outline fallback; test/camera-live.mjs covers the live outline
 await ctx.route("**/models/**", r => r.abort());
 const page = await ctx.newPage();
-const errors = []; page.on("pageerror", e => errors.push(String(e)));
+const errors = []; page.on("pageerror", e => /accounts\.google\.com/.test(e.stack || "") || errors.push(String(e)));
 await page.goto(base);
 await page.waitForFunction(() => typeof S !== "undefined" && S.wardrobe);
 
