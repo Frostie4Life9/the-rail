@@ -1141,7 +1141,7 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
 <script src="guess.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.04-o";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.04-p";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
 // Ties and belts only show up as filters once someone owns one.
 const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
@@ -2790,42 +2790,90 @@ function styleIt(code) {
   suggestSheet({must: code, style, title: "Style it", lead: `Built around the ${lc(it.name)}. ${line}${away}`, afterWash: !!away});
 }
 
-// Next best buy: the piece (from a list of plain, findable basics) that would add the most new good fits.
+// The next month of weather where the person lives: the 16-day forecast, then the same dates last year (Open-Meteo's
+// archive, no key) for the rest. Kept for the day in localStorage. null when offline: Next best buy then ranks without it.
+let wxMonthCache = null;
+async function monthWx() {
+  const day = todayStr(), place = `${cfg.lat || 40.2338},${cfg.lon || -111.6585}`;
+  if (wxMonthCache && wxMonthCache.day === day && wxMonthCache.place === place) return wxMonthCache;
+  const kept = ls("rail.wx30");
+  if (kept && kept.day === day && kept.place === place && kept.days?.length) return wxMonthCache = kept;
+  const [lat, lon] = place.split(","), dd = d => d.toISOString().slice(0, 10);
+  const get = async u => { const r = await fetch(u, {signal: AbortSignal.timeout(8000)}); if (!r.ok) throw 0; return (await r.json()).daily; };
+  let days = [];
+  try {
+    const f = await get(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,snowfall_sum,wind_speed_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=16`);
+    days = f.time.map((t, i) => ({date: t, hi: f.temperature_2m_max[i], lo: f.temperature_2m_min[i], rain: f.precipitation_probability_max[i] || 0, snow: (f.snowfall_sum[i] || 0) > .1, wind: f.wind_speed_10m_max[i] || 0}));
+  } catch {}
+  try {
+    const a = new Date(Date.now() + days.length * 864e5), b = new Date(Date.now() + 29 * 864e5);
+    a.setFullYear(a.getFullYear() - 1); b.setFullYear(b.getFullYear() - 1);
+    if (days.length < 30) {
+      const h = await get(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${dd(a)}&end_date=${dd(b)}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,wind_speed_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto`);
+      h.time.forEach((t, i) => { if (h.temperature_2m_max[i] != null) days.push({date: t, hi: h.temperature_2m_max[i], lo: h.temperature_2m_min[i], rain: (h.precipitation_sum[i] || 0) > .05 ? 70 : 10, snow: (h.snowfall_sum[i] || 0) > .1, wind: h.wind_speed_10m_max[i] || 0, past: true}); });
+    }
+  } catch {}
+  if (!days.length) return null;
+  wxMonthCache = {day, place, days};
+  ls("rail.wx30", wxMonthCache);
+  return wxMonthCache;
+}
+// How the person's days split between the styles they dress for: their worn fits from the last 60 days (each style
+// counted at least once), so a closet worn mostly for work leans its picks to work.
+function styleMix(st) {
+  const since = new Date(Date.now() - 60 * 864e5).toLocaleDateString("en-CA"), mix = {};
+  st.forEach(k => mix[k] = 1);
+  (S.log?.worn || []).forEach(f => { if (f.date >= since) { const k = f.style || "casual"; if (k in mix) mix[k]++; } });
+  return mix;
+}
+
+// Next best buy: the piece (from a list of plain, findable basics) that would add the most new fits you'd actually wear,
+// ranked up when the weeks ahead are short on fits it makes (a warm jacket before a cold month).
 function nextBuySheet() {
-  openSheet(`<h2>Next best buy</h2><p class="lead">Working it out from your closet…</p>`, sh => {
-    setTimeout(() => {
-      if (sh.hidden || sh.querySelector("h2")?.textContent !== "Next best buy") return;
-      const w = learnedWeights() || undefined, st = myStyles();
-      let r = null, now = [];
-      try {
-        r = RailInsights.nextBuy(railData(), {styles: st, rules: myRules(), weights: w, n: 5});
-        now = st.map(k => [k, RailInsights.looks(railData(), {style: k, weights: w}).good]);
-      } catch (e) { reportError("nextBuy: " + (e && e.message)); }
-      const count = slot => items().filter(i => i.slot === slot && !i.avoid).length;
-      const nowLine = !now.length ? "" : now.length === 1 ? `Right now your closet makes ${plural(now[0][1], "good fit")}.`
-        : `Right now your closet makes ${listWords(now.map(([k, n]) => `${n} ${lc(styleLabel(k))}`))} fits.`;
-      const picks = r ? r.picks : [], ess = r ? r.essentials : [];
-      // what it goes with: the best partner from each other kind of piece, no name twice (two colourways of one shoe)
-      const goes = p => { const out = [], slots = new Set(), names = new Set();
-        for (const pass of [0, 1]) for (const c of p.partners) { const it = item(c); if (!it || out.length >= 3) continue;
-          const nm = lc(it.name); if (names.has(nm) || (pass === 0 && slots.has(it.slot))) continue; out.push(nm); names.add(nm); slots.add(it.slot); }
-        return out; };
-      const why = p => [
-        p.partners.length ? `Goes with your ${listWords(goes(p))}.` : "",
-        p.revives.length ? `Gives your ${listWords(p.revives.slice(0, 2).map(c => lc(item(c)?.name)))} ${p.revives.length === 1 ? "its" : "their"} first good fit.` : "",
-        st.length > 1 ? `For ${listWords(p.styles.map(k => lc(styleLabel(k))))}.` : "",
-      ].filter(Boolean).join(" ");
-      sh.innerHTML = `<div class="grab"></div><h2>Next best buy</h2>
-        <p class="lead">The one piece that would add the most new fits to what you own. You have ${plural(count("top"), "top")}, ${count("bottom")} pair${count("bottom") === 1 ? "" : "s"} of pants and ${count("shoes")} of shoes. ${nowLine}</p>
-        ${ess.length ? `<p class="rl ins-h">First, the basics</p><ul class="ess">${ess.map(e => `<li>${esc(e.text)}</li>`).join("")}</ul>` : ""}
-        ${picks.length ? `<div class="buys">${picks.map((p, i) => `<div class="buy${i ? "" : " best"}"><span class="sw" style="background:${colourOf(p.colour).hex}" aria-hidden="true"></span>
-          <div class="t">${i ? "" : `<span class="k">Best pick</span>`}<b>${esc(p.name)}</b><span>${esc(why(p))}</span></div>
-          <span class="n" aria-label="adds ${p.adds} fits">+${p.adds}<i>fits</i></span></div>`).join("")}</div>`
-          : `<p class="lead">${ess.length ? "Start with those." : "Your closet already covers the usual basics. None of them would add many new fits."}</p>`}
-        <p class="fine">A fit counts when it clears the same bar Suggest fits uses for colour, contrast and dressiness${st.length > 1 ? " in that style" : ""}. The weather doesn't count here, so the numbers hold all year. Buy one, add it, and the list moves on.</p>
-        <div class="sheet-actions"><button class="btn ghost" data-x="close">Close</button></div>`;
-      sh.onclick = e => { if (e.target.closest("[data-x=close]")) closeSheet(); };
-    }, 40);
+  openSheet(`<h2>Next best buy</h2><p class="lead">Working it out from your closet and the weeks ahead…</p>`, async sh => {
+    const mw = await Promise.race([monthWx().catch(() => null), new Promise(r => setTimeout(() => r(null), 9000))]);
+    await new Promise(r => setTimeout(r, 40));
+    if (sh.hidden || sh.querySelector("h2")?.textContent !== "Next best buy") return;
+    const w = learnedWeights() || undefined, st = myStyles();
+    let r = null, now = [];
+    try {
+      r = RailInsights.nextBuy(railData(), {styles: st, rules: myRules(), weights: w, n: 5, days: mw && mw.days, mix: styleMix(st)});
+      now = st.map(k => [k, RailInsights.looks(railData(), {style: k, weights: w}).good]);
+    } catch (e) { reportError("nextBuy: " + (e && e.message)); }
+    const count = slot => items().filter(i => i.slot === slot && !i.avoid).length;
+    const nowLine = !now.length ? "" : now.length === 1 ? `Right now your closet makes ${plural(now[0][1], "good fit")}.`
+      : `Right now your closet makes ${listWords(now.map(([k, n]) => `${n} ${lc(styleLabel(k))}`))} fits.`;
+    const picks = r ? r.picks : [], ess = r ? r.essentials : [], taste = r && r.taste, season = r && r.season;
+    // what it goes with: the best partner from each other kind of piece, no name twice (two colourways of one shoe)
+    const goes = p => { const out = [], slots = new Set(), names = new Set();
+      for (const pass of [0, 1]) for (const c of p.partners) { const it = item(c); if (!it || out.length >= 3) continue;
+        const nm = lc(it.name); if (names.has(nm) || (pass === 0 && slots.has(it.slot))) continue; out.push(nm); names.add(nm); slots.add(it.slot); }
+      return out; };
+    const soonLine = p => { const s = p.soon; if (!s) return "";
+      const kind = /rainy|snowy|wet/.test(s.word) ? `${s.word} days ahead` : `${s.word} days ahead (highs near ${s.hi}°F)`;
+      return `Adds ${s.adds} you'd wear for the ${s.days} ${kind}${s.have < 25 ? `, where you have about ${s.have} now` : ""}.`; };
+    const why = p => [
+      soonLine(p),
+      p.partners.length ? `Goes with your ${listWords(goes(p))}.` : "",
+      p.revives.length ? `Gives your ${listWords(p.revives.slice(0, 2).map(c => lc(item(c)?.name)))} ${p.revives.length === 1 ? "its" : "their"} first good fit.` : "",
+      st.length > 1 ? `For ${listWords(p.styles.map(k => lc(styleLabel(k))))}.` : "",
+    ].filter(Boolean).join(" ");
+    const num = p => taste ? p.likely : p.adds;
+    const ahead = season && season.length ? `The next 30 days: ${listWords(season.filter(k => k.days >= 2).slice(0, 3).map(k => `${k.days} ${k.word}`))} days.` : "";
+    sh.innerHTML = `<div class="grab"></div><h2>Next best buy</h2>
+      <p class="lead">The one piece that would add the most new fits you'd actually wear${season ? ", leaning toward what the weeks ahead need" : ""}. You have ${plural(count("top"), "top")}, ${count("bottom")} pair${count("bottom") === 1 ? "" : "s"} of pants and ${count("shoes")} of shoes. ${nowLine}${ahead ? " " + ahead : ""}</p>
+      ${ess.length ? `<p class="rl ins-h">First, the basics</p><ul class="ess">${ess.map(e => `<li>${esc(e.text)}</li>`).join("")}</ul>` : ""}
+      ${picks.length ? `<div class="buys">${picks.map((p, i) => `<div class="buy${i ? "" : " best"}"><span class="sw" style="background:${colourOf(p.colour).hex}" aria-hidden="true"></span>
+        <div class="t">${i ? "" : `<span class="k">Best pick</span>`}<b>${esc(p.name)}</b><span>${esc(why(p))}</span></div>
+        <span class="n" aria-label="adds ${num(p)} ${taste ? "fits you'd likely wear" : "fits"}">+${num(p)}<i>${taste ? "you'd wear" : "fits"}</i></span></div>`).join("")}</div>`
+        : `<p class="lead">${ess.length ? "Start with those." : "Your closet already covers the usual basics. None of them would add many new fits."}</p>`}
+      <p class="fine">A fit counts when it clears the same bar Suggest fits uses for colour, contrast and dressiness${st.length > 1 ? " in that style" : ""}. ${taste
+        ? `"You'd wear" weighs each new fit by how much it's made of the kinds of pieces you reach for, going by the ${taste} fits you've logged, so fits built on pieces you skip count for less.`
+        : "Once you've logged a few more fits, the numbers count only fits like the ones you actually wear."} ${season
+        ? `The order also leans toward pieces that fill the kinds of days coming up (the forecast, then last year's weather for the same dates) where you're short on fits.`
+        : "The weather couldn't be reached, so the order ignores the season for now."} Buy one, add it, and the list moves on.</p>
+      <div class="sheet-actions"><button class="btn ghost" data-x="close">Close</button></div>`;
+    sh.onclick = e => { if (e.target.closest("[data-x=close]")) closeSheet(); };
   });
 }
 

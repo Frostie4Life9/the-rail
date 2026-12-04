@@ -141,7 +141,16 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   history) clears `GOOD` (0.5, near the middle of Skyler's closet). `nextBuy()` tries a catalogue of plain basics per style
   (`CATALOG`; suits are a jacket+trousers pair) and counts new good fits each would add (layers only count combos they turn
   from clearly bad to clearly good), plus `essentials` (a missing slot, no tie/jacket for business, no belt for dressy styles,
-  no layer at all). `forgotten()` = not worn in 30+ days, only once the log goes back 30 days, new pieces excluded.
+  no layer at all). Since 2026.12.04-p it ranks by fits you'd wear and the weeks ahead: `taste()` (needs 6+ worn fits) gives
+  each piece a wear rate smoothed over similar pieces (`pieceSim`: colour family, type, level, loudness; a new piece borrows
+  from the owned ones most like it, prior = average), a fit's like = geometric mean of its three, divided by `like.bar` (25th
+  percentile of worn fits) and capped at 1; `likely` = that soft count of new good fits (shown "+N you'd wear"; plain
+  `adds` without taste). `days` (app: `monthWx()`, 16-day forecast + last year's same dates from Open-Meteo's archive,
+  cached a day in `rail.wx30`) are grouped by `weatherKinds()` (cold/chilly/mild/warm/hot, wet, snow); `dressedFor()` is a
+  rule check on the engine's weather features, warmth relative to the best the closet manages that day. Each kind's gain
+  is share x (ln(1+have+add) - ln(1+have)), so thin kinds of day count most; `mix` (app: `styleMix()`, worn styles over
+  60 days) weights styles. Score = base x (.5 + 3 gain) + 40 gain; `soon` names the kind of day a pick helps most.
+  `forgotten()` = not worn in 30+ days, only once the log goes back 30 days, new pieces excluded.
   `pack()` = greedy fewest-pieces-most-fits for a trip's days and weather (weather counts here: a fit must be within 1.2 of
   the best weather score the closet can do), suits travel as pairs, business packs tailored jackets + a coat when cold,
   belts per shoe colour, ties; then a day-by-day plan. `costPerWear()` uses `item.price` (optional, set in the piece sheet,

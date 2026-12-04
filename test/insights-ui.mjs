@@ -36,7 +36,11 @@ async function session(files, label, {dark = false} = {}) {
   page.on("console", m => m.type() === "error" && !/Failed to load resource|fonts\./.test(m.text()) && errors.push(m.text()));
   await page.route("https://fonts.googleapis.com/**", r => r.fulfill({ status: 200, body: "", contentType: "text/css" }));
   await page.route("https://accounts.google.com/**", r => r.fulfill({ status: 200, body: "", contentType: "text/javascript" }));
-  await page.route("https://api.open-meteo.com/**", r => r.fulfill({ contentType: "application/json", body: JSON.stringify({ daily: { time: [today], temperature_2m_max: [48], temperature_2m_min: [31], precipitation_probability_max: [10], snowfall_sum: [0], wind_speed_10m_max: [6] } }) }));
+  // the forecast (one day, or 16 for Next best buy) and last year's weather for the rest of the month: a cold December
+  const span = n => Array.from({length: n}, (_, i) => i);
+  await page.route("https://api.open-meteo.com/**", r => { const n = +(new URL(r.request().url()).searchParams.get("forecast_days") || 1);
+    r.fulfill({ contentType: "application/json", body: JSON.stringify({ daily: { time: span(n).map(i => today), temperature_2m_max: span(n).map(i => 48 - (i % 5) * 4), temperature_2m_min: span(n).map(i => 31 - (i % 5) * 3), precipitation_probability_max: span(n).map(i => i % 6 ? 10 : 70), snowfall_sum: span(n).map(() => 0), wind_speed_10m_max: span(n).map(() => 6) } }) }); });
+  await page.route("https://archive-api.open-meteo.com/**", r => r.fulfill({ contentType: "application/json", body: JSON.stringify({ daily: { time: span(14).map(() => today), temperature_2m_max: span(14).map(i => 34 + (i % 4) * 3), temperature_2m_min: span(14).map(i => 18 + i % 4), precipitation_sum: span(14).map(i => i % 5 ? 0 : .2), snowfall_sum: span(14).map(i => i % 5 ? 0 : 1), wind_speed_10m_max: span(14).map(() => 8) } }) }));
   await page.route("https://api.github.com/**", async route => {
     const req = route.request(), u = new URL(req.url());
     if (req.headers().authorization !== "Bearer test-token") return route.fulfill({ status: 401, body: JSON.stringify({ message: "Bad credentials" }) });
@@ -97,6 +101,11 @@ const seed = f => JSON.parse(fs.readFileSync(path.join(seedDir, f)));
   const buys = await page.locator("#sheet .buy b").allTextContents();
   check(buys.length >= 3, `Next best buy: ${buys.join(", ")}`);
   check(/You have \d+ tops/.test(await page.textContent("#sheet .lead")), "Next best buy: says what the closet has");
+  check(/The next 30 days: .*\d+ cold/.test(await page.textContent("#sheet .lead")), "Next best buy: reads the month ahead (" + (await page.textContent("#sheet .lead")).split("fits. ")[1] + ")");
+  const nums = await page.locator("#sheet .buy .n").allTextContents();
+  check(nums.every(t => /you'd wear/.test(t)), `Next best buy: counts fits he'd wear (${nums.join(", ")})`);
+  const whys = await page.locator("#sheet .buy .t > span").allTextContents();
+  check(whys.some(t => /days ahead/.test(t)), `Next best buy: says which days a pick is for (${whys.find(t => /days ahead/.test(t))})`);
   await s.sheetShot("4-next-buy"); await s.closeSheet();
 
   await page.click("[data-act=trip]");
@@ -157,6 +166,7 @@ const seed = f => JSON.parse(fs.readFileSync(path.join(seedDir, f)));
   await s.tab("closet");
   await page.click("[data-act=next-buy]"); await page.waitForSelector("#sheet .buy", {timeout: 10000});
   check(/For (business casual|business|casual)/.test(await page.textContent("#sheet .buys")), "Dad: next buys say which style they're for");
+  check((await page.locator("#sheet .buy .n").allTextContents()).every(t => /fits$/.test(t.trim())) && /Once you've logged a few more fits/.test(await page.textContent("#sheet .fine")), "Dad: no worn log yet, so plain fit counts and a note on why");
   await s.sheetShot("2-next-buy"); await s.closeSheet();
   await page.click("[data-act=trip]"); await page.waitForSelector("#sheet .trip-sum");
   await page.click("#sheet [data-t=style][data-k=business]"); await page.waitForTimeout(400);
