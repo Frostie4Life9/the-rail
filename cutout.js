@@ -138,7 +138,13 @@
     const coverage = cov / N;
     if (!cov || coverage < 0.03) return { ok: false, why: "nothing found", coverage };
     const edgeTouch = (x0 <= 1) + (y0 <= 1) + (x1 >= W - 2) + (y1 >= H - 2);
-    if (coverage > 0.92 || edgeTouch >= 4) return { ok: false, why: "couldn't tell the piece from the floor", coverage };
+    // A piece shot close up can touch all four edges (sleeves, hem) and that's fine; what gives the floor away is a
+    // border that is mostly "piece". (Touching all four edges used to fail on its own, which refused close-ups.)
+    let bOn = 0, bN = 0;
+    for (let x = 0; x < W; x++) { bN += 2; bOn += (a[x] > 0.5) + (a[(H - 1) * W + x] > 0.5); }
+    for (let y = 1; y < H - 1; y++) { bN += 2; bOn += (a[y * W] > 0.5) + (a[y * W + W - 1] > 0.5); }
+    const border = bOn / bN;
+    if (coverage > 0.92 || border > 0.6) return { ok: false, why: "couldn't tell the piece from the floor", coverage, edgeTouch, border };
     // defringe: C = a*F + (1-a)*B  =>  F = (C - (1-a)*B) / a, for the soft edge band only
     const B = floorColour(img), out = new Uint8ClampedArray(N * 4);
     for (let i = 0; i < N; i++) {

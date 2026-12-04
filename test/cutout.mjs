@@ -50,6 +50,16 @@ const check = (c, m) => { if (!c) { console.error("FAIL:", m); process.exitCode 
   check(fc[0] > 90 && fc[0] < 112 && Math.abs(fc[0] - fc[2]) < 15, "floor colour read from the border");
   check(!RC.refine(img, new Float32Array(S * S)).ok, "empty mask → not ok (keeps plain photo)");
   check(RC.refine(img, new Float32Array(S * S).fill(1)).why === "couldn't tell the piece from the floor", "whole-frame mask → not ok");
+  // a close-up: a sweater whose sleeves and hem run off all four edges, but most of the border is still floor
+  {
+    const cm = new Float32Array(S * S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const body = x > 70 && x < 250, sleeves = y > 30 && y < 120, top = y > 30 || (x > 120 && x < 200);
+      cm[y * S + x] = (body && top) || sleeves ? 1 : 0;
+    }
+    const rc = RC.refine(img, cm);
+    check(rc.ok, `close-up touching all four edges still cuts out (${rc.why || "ok"}, border ${rc.border ?? "-"})`);
+  }
   const x = RC.prep(img);
   check(x.length === 3 * S * S && Math.abs(x[0] - (92 / 196 - .485) / .229) < 0.6, "prep: normalised 3x320x320 input");
 }

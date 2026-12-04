@@ -946,7 +946,7 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <script src="live.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.04-f";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.04-g";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"]];
 const TYPES = {tee:"top",collared:"top",crewneck:"top",hoodie:"top",knit:"top",outerwear:"layer",
   trousers:"bottom",joggers:"bottom",shorts:"bottom",shoes:"shoes",socks:"socks",cap:"cap"};
@@ -1726,7 +1726,8 @@ const seenErrors = new Set();
 function reportError(msg) {   // app errors go to the owner's report list, a few per visit, never twice the same
   if (!cfg.session || !isAccount() || errorsSent >= 5) return;
   msg = String(msg || "").slice(0, 600);
-  if (!msg || seenErrors.has(msg) || /ResizeObserver|Script error\.?$/.test(msg)) return;
+  // browser add-ons (crypto wallets in Brave and friends) inject scripts that throw on every page: not ours
+  if (!msg || seenErrors.has(msg) || /ResizeObserver|Script error\.?$|ethereum|__firefox__|solana|phantom/i.test(msg)) return;
   seenErrors.add(msg); errorsSent++;
   API.json("/report", "POST", {kind: "error", text: msg, ctx: reportCtx()}).catch(() => {});
 }
@@ -2197,7 +2198,7 @@ function openCamera(type, file) {
       const out = document.createElement("canvas"); out.width = Math.round(sw * k); out.height = Math.round(sh * k);
       out.getContext("2d").drawImage(src, sx, sy, sw, sh, 0, 0, out.width, out.height);
       const blob = await new Promise(ok => out.toBlob(ok, "image/jpeg", .85));
-      close({blob, url: URL.createObjectURL(blob), how: st.how, type: st.type});
+      close({blob, url: URL.createObjectURL(blob), how: st.how, type: st.type, cam: st.fromCam, guided: st.fromCam && L.mode === "live"});
     }
 
     el.addEventListener("click", async e => {
@@ -2250,7 +2251,7 @@ async function cutBlob(blob, onProgress) {
   const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   const g = c.getContext("2d", {willReadFrequently: true}); g.drawImage(bmp, 0, 0, c.width, c.height);
   const r = await RailCut.cut(g.getImageData(0, 0, c.width, c.height), onProgress);
-  if (!r.ok) return {ok: false, why: r.why};
+  if (!r.ok) return {ok: false, why: r.why, coverage: r.coverage, border: r.border, size: [c.width, c.height]};
   const src = document.createElement("canvas"); src.width = r.img.width; src.height = r.img.height;
   src.getContext("2d").putImageData(new ImageData(r.img.data, r.img.width, r.img.height), 0, 0);
   const out = document.createElement("canvas"); out.width = Math.round(r.img.width * r.scale); out.height = Math.round(r.img.height * r.scale);
@@ -2309,6 +2310,8 @@ function addItemSheet() {
         .catch(e => ({ok: false, why: navigator.onLine ? "the cut-out tool didn't load" : "offline"}));
       if (st.blob !== mine) return;             // retaken meanwhile
       st.cutting = false; st.cut = res.ok ? res : null; st.cutWhy = res.ok ? "" : res.why;
+      // a failed cut-out never throws, so tell the owner about it (numbers only, never the photo) to find patterns
+      if (!res.ok) reportError(`Cut-out didn't work: ${res.why} (${r.cam ? (r.guided ? "live camera" : "camera") : "library"}, colour ${r.how}, piece ${Math.round((res.coverage || 0) * 100)}% of photo, border ${Math.round((res.border || 0) * 100)}%, ${res.size ? res.size.join("x") : "?"}, ${type})`);
       refresh(sh);
     };
     sh.onchange = async e => { if (e.target.id === "a-photo" && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ""; take(f); } };
