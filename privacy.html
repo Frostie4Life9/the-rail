@@ -27,12 +27,13 @@ footer{margin-top:40px;border-top:1px solid var(--line);padding-top:14px;color:v
 <main>
 <a class="back" href="./">← Back to The Rail</a>
 <h1>Privacy</h1>
-<p class="sub">Last updated December 4, 2026. The Rail is a small app in early testing, run by one person. This page says plainly what it keeps and how you can delete it.</p>
+<p class="sub">Last updated December 4, 2026 (profiles and friends). The Rail is a small app in early testing, run by one person. This page says plainly what it keeps and how you can delete it.</p>
 
 <h2>What The Rail stores</h2>
 <ul>
-<li><b>From Google, when you sign in:</b> your first name, your email address, and Google's account ID for you. Nothing else from your Google account, and The Rail never sees your Google password.</li>
+<li><b>From Google, when you sign in:</b> your first name, your email address, your Google profile picture's web address, and Google's account ID for you. Nothing else from your Google account, and The Rail never sees your Google password.</li>
 <li><b>What you add:</b> the pieces in your closet and their photos, the fits you log (and mirror pictures, if you add them), what's in your hamper, and your fit rules.</li>
+<li><b>Your profile:</b> the name, handle, style line and photo you choose (your Google picture to start, one you upload, or none), the styles you dress for, your closet's colour strip (how much of each colour, never how many pieces), a favourite piece if you pin one, and the fits you post to it. Also who you're friends with, friend requests, and anyone you've blocked.</li>
 <li><b>Feedback, ideas and problem reports:</b> if you send one from Settings (or the "Feedback or idea?" link at the end of each screen), or if the app hits an error, it saves the message along with your email, the app version, your phone type (for example "iOS Safari"), how many pieces you have, and which screen you sent it from.</li>
 </ul>
 
@@ -42,13 +43,15 @@ footer{margin-top:40px;border-top:1px solid var(--line);padding-top:14px;color:v
 <p>The page loads Google's sign-in button and fonts from Google, so Google can see that your phone visited the page, as with any site that uses Google sign-in.</p>
 
 <h2>Who can see it</h2>
-<p>Only you can see your closet in the app. Other people using The Rail can't see your closet, your photos or your email. The person who runs The Rail can see each account's name, email, photo count and when it last signed in, plus any problem reports. They have technical access to the database and will only look at your closet data if you ask them to help fix something.</p>
-<p>When you share a fit, the picture is made on your phone and goes only where you send it. The Rail doesn't keep a copy or make a public link.</p>
+<p>Only you can see your closet in the app. Other people using The Rail can't see your closet, your hamper, your fit diary or your email.</p>
+<p><b>Friends.</b> Your profile is visible only to people you've accepted as friends. To everyone else it doesn't exist: someone who types your handle can send you a request, but sees nothing of you until you accept. A friend sees your profile, the fits you posted to it, and the photos of just those pieces and your favourite piece. Someone who asks to be your friend can see your name, handle and photo so you know who's asking. You can remove a friend or take a posted fit down at any time, and blocking someone ends the friendship, hides your profile from them and stops their requests without telling them. Friends' photos you look at aren't saved on your phone.</p>
+<p>The person who runs The Rail can see each account's name, email, photo count and when it last signed in, plus any problem reports. They have technical access to the database and will only look at your closet data if you ask them to help fix something.</p>
+<p>When you share a fit as a picture, it's made on your phone and goes only where you send it. The Rail doesn't keep a copy or make a public link. Posting a fit to your profile is separate: The Rail keeps the look (its name, date and pieces) so your friends can see it, until you take it down.</p>
 
 <h2>Deleting it</h2>
 <ul>
 <li><b>Download your data</b> any time from Settings.</li>
-<li><b>Delete my account</b> in Settings removes your closet, fit log, hamper and photos right away, and your sign-in stops working.</li>
+<li><b>Delete my account</b> in Settings removes your closet, fit log, hamper, photos, profile, friends and posted fits right away, and your sign-in stops working.</li>
 <li>Cloudflare keeps a short rolling history of the database for recovery after a mistake, so deleted data can stay in that history for up to 30 days before it's gone for good.</li>
 <li>Each night a backup copy goes to a private GitHub repository that only the person who runs The Rail can open. It keeps the last 7 nights, so deleted data is gone from the backups within 7 days.</li>
 </ul>
