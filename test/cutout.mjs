@@ -159,10 +159,16 @@ const iou = await page.evaluate(async () => {
 });
 check(iou > 0.95, `cut-out outline matches the real shirt (IoU ${iou.toFixed(3)})`);
 
-await page.fill("#a-name", "Striped rugby"); await page.fill("#a-colour", "red / black"); await page.selectOption("#a-type", "collared");
+// the colour is measured from the cut-out and filled in as a clothing name, with its swatch
+const auto = await page.inputValue("#a-colour");
+const names = await page.evaluate(() => RailPhoto.NAMES.map(n => n[0].toLowerCase()));
+check(auto && auto.toLowerCase().split(" / ").every(p => names.includes(p) || names.includes(p.replace(/^(light|dark) /, ""))), `colour filled in from the photo: "${auto}"`);
+check(await page.isVisible("#a-colour-hint .sw"), "says it was measured, with a swatch");
+await page.fill("#a-name", "Striped rugby"); await page.selectOption("#a-type", "collared");
 await page.click("[data-a=save]");
 check(await until(() => { const w = wardrobe(); return w && w.items.length === 1 && [...files.keys()].filter(k => k.startsWith("photos/")).length === 2; }, 20000), "saved: item plus two photos uploaded");
 const it = wardrobe().items[0];
+check(it.colour === auto && /^#[0-9A-F]{6}$/.test(it.hex || ""), `keeps the measured colour with the piece (${it.colour}, ${it.hex})`);
 check(/^photos\/items\/.*\.cut\.(png|webp)$/.test(it.photo) && /\.jpg$/.test(it.photo_full) && files.has(it.photo) && files.has(it.photo_full), "item shows the cut-out, keeps the original as photo_full");
 await page.evaluate(() => { tab = "closet"; render(); }); await page.waitForTimeout(500);
 check(await page.$eval(".tile .ph img", i => !i.classList.contains("raw")), "closet shows it as a cut-out (no photo box)");

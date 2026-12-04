@@ -88,20 +88,28 @@
     [/charcoal/, "charcoal", .28], [/gr[ae]y/, "grey", .5], [/black/, "black", .08], [/navy/, "navy", .2],
     [/dark brown/, "brown", .2], [/rust/, "rust", .38], [/brown/, "brown", .3], [/camel/, "camel", .6],
     [/tan/, "tan", .68], [/beige|khaki/, "tan", .72], [/burgundy/, "red", .22], [/red/, "red", .4],
-    [/orange/, "orange", .55], [/olive/, "olive", .35], [/forest/, "green", .28], [/sage/, "sage", .6],
+    [/orange/, "orange", .55], [/army green|moss/, "olive", .38], [/olive/, "olive", .35], [/forest/, "green", .28], [/sage/, "sage", .6],
     [/mint/, "sage", .78], [/green/, "green", .4], [/teal/, "teal", .45], [/lilac|purple/, "purple", .7],
     [/light blue/, "blue", .75], [/blue/, "blue", .45], [/pink/, "pink", .8],
+    // the app's measured-colour names (photo.js NAMES) that the words above don't cover
+    [/ivory|ecru/, "cream", .88], [/stone|sand/, "tan", .72], [/taupe|mocha/, "brown", .45], [/chocolate/, "brown", .22],
+    [/cobalt|sky/, "blue", .5], [/petrol/, "teal", .32], [/terracotta/, "rust", .45],
+    [/coral/, "orange", .62], [/mustard|yellow|gold/, "yellow", .62], [/plum/, "purple", .25],
   ];
   const NEUTRAL = new Set(["white", "cream", "black", "charcoal", "grey", "navy", "denim", "brown", "tan", "camel"]);
   const EARTH = new Set(["brown", "tan", "camel", "cream", "olive", "rust", "sage"]);
   const HUE = {red: "red", rust: "orange", orange: "orange", olive: "green", green: "green", sage: "green",
-    teal: "blue", blue: "blue", purple: "purple", pink: "pink"};
+    teal: "blue", blue: "blue", purple: "purple", pink: "pink", yellow: "yellow"};
   const CLASH = [["red", "green"], ["orange", "blue"], ["orange", "purple"], ["pink", "green"], ["red", "blue"]];
 
+  // CIE L* (0..1) of a "#RRGGBB": a piece photographed in the app keeps its measured colour in `hex`
+  const lightOf = h => { const y = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    .reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0); return (y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y) / 100; };
   function colours(it) {
+    const measured = typeof it.hex === "string" && /^#[0-9a-f]{6}$/i.test(it.hex) ? lightOf(it.hex) : null;
     return String(it.colour || "").toLowerCase().split("/").map((p, i) => {
       const m = COLOURS.find(([re]) => re.test(p));
-      return m ? {family: m[1], light: m[2], primary: i === 0} : null;
+      return m ? {family: m[1], light: i === 0 && measured != null ? measured : m[2], primary: i === 0} : null;
     }).filter(Boolean);
   }
 

@@ -100,6 +100,7 @@ await page.screenshot({ path: path.join(outDir, "2-live-review.png") });
 await page.click(".cam-use");
 await page.waitForSelector(".photo-pick img");
 await page.waitForFunction(() => !document.querySelector(".cutbar") || !/Cutting|ready/.test(document.querySelector(".cutbar").textContent), null, { timeout: 60000 });
+check(await page.inputValue("#a-colour") === "Black", `colour filled in as Black: "${await page.inputValue("#a-colour")}"`);
 if (await page.isVisible("[data-a=cut-off]")) await page.click("[data-a=cut-off]");
 const dims = await page.evaluate(() => new Promise(ok => { const i = document.querySelector(".photo-pick img"); const f = () => ok([i.naturalWidth, i.naturalHeight]); i.complete ? f() : i.onload = f; }));
 // tee spans about 0.12-0.88 wide and 0.12-0.66 tall of a 3:4 frame -> roughly 0.76*3 : 0.54*4 = 1.06 (plus padding)

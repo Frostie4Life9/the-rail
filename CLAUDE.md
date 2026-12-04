@@ -59,7 +59,12 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   (`SIL`, 300x400 frame) and a fixed paper box. `photo.js` (pure functions, `RailPhoto`) white-balances
   each shot from that paper (reads the brightest cluster in the box so half-covered paper still works, falls back to a gentle ±4% gray-world and says "approximate"; a shadow toe keeps near-blacks from being lifted or tinted), lets you tap anything white
   to re-fix, and the shot is cropped to the outline (`FRAME.garment`). Library photos: no outline/crop, tap-to-fix.
-  Items record `colour_ref` (paper / tap / auto); `uncalibrated` is true for auto. Tests: `node test/photo.mjs`,
+  Items record `colour_ref` (paper / tap / auto); `uncalibrated` is true for auto. Colour is measured, not just typed
+  (since 2026.12.04-h): `RailPhoto.pieceColour()` k-means in Lab over the cut-out (or the photo's middle if the cut failed),
+  `nameColour()` picks the nearest of ~50 clothing names (`NAMES`, CIEDE2000; "Dark"/"Light" when far off; "Navy / white"
+  when a second colour covers ≥25%) and fills the Colour field while it's empty or untouched. The exact colour is saved as
+  `hex` (unless they renamed it to another colour) and used for swatches (`pieceHex`), laundry loads and the engine's
+  lightness (`engine.js colours()`); names still drive colour families, so new names need a regex in engine.js COLOURS. Tests: `node test/photo.mjs`,
   `node test/camera.mjs <data> <out> <flatlay.y4m> <library.jpg>` (fixed-outline fallback, model blocked; Chromium fake camera; make
   the y4m with a warm cast, limited-range BT.601 `C420`, or colours come out wrong), `node test/live.mjs` (guide unit tests) and
   `node test/camera-live.mjs <data> <out>` (live guide with the real model; makes its own clips).

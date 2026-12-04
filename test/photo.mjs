@@ -97,5 +97,32 @@ r = P.correct(img, P.FRAME.paper);
 const want = P.gainsFrom([245, 245 * 0.97, 245 * 0.95]);
 ok(r.how === "paper" && r.gains.every((g, i) => Math.abs(g - want[i]) < 0.03), `light sheet + half paper: same fix as reading the paper alone ${r.gains.map(v => v.toFixed(3))} vs ${want.map(v => v.toFixed(3))}`);
 
+// 11. Colour names: CIEDE2000 matches the published reference pair, and common garment colours get clothing names
+ok(Math.abs(P.de2000([50, 2.6772, -79.7751], [50, 0, -82.7485]) - 2.0425) < 1e-3, "CIEDE2000 matches Sharma's reference pair");
+for (const [rgb, want] of [[[28, 26, 29], "Black"], [[46, 47, 51], "Black"], [[31, 40, 64], "Navy"], [[150, 152, 154], "Grey"], [[163, 165, 166], "Heather grey"],
+  [[214, 202, 180], "Oatmeal"], [[86, 96, 58], "Olive"], [[244, 244, 241], "White"], [[110, 30, 50], "Burgundy"], [[144, 24, 36], "Red"],
+  [[184, 138, 85], "Camel"], [[156, 176, 154], "Sage"], [[74, 51, 37], "Chocolate"], [[47, 91, 63], "Forest"]])
+  ok(P.nameColour(rgb).name === want, `${rgb} is ${want} (got ${P.nameColour(rgb).name})`);
+ok(/^(Light|Dark) /.test(P.nameColour([30, 60, 35]).name), `a much darker green gets a Dark modifier (${P.nameColour([30, 60, 35]).name})`);
+
+// 12. The piece's colour from a cut-out: folds and a small logo don't change it; a big second colour is named too
+function piece(fill, opts = {}) {
+  const W = 120, H = 140, data = new Uint8ClampedArray(W * H * 4);
+  let seed = 9; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4, inside = x > 10 && x < 110 && y > 10 && y < 130;
+    let c = fill(x, y); const shade = 1 + 0.18 * Math.sin(x / 9) * Math.cos(y / 13);   // folds
+    data.set([c[0] * shade + rnd() * 6, c[1] * shade + rnd() * 6, c[2] * shade + rnd() * 6, inside ? 255 : 0], i);
+  }
+  return { data, width: W, height: H };
+}
+let pc = P.pieceColour(piece((x, y) => x > 70 && x < 90 && y > 30 && y < 45 ? [240, 240, 240] : [31, 40, 64]));
+ok(pc && pc.name === "Navy" && pc.share > 0.8, `navy tee with a small white logo: ${pc && pc.name} (${pc && pc.share})`);
+pc = P.pieceColour(piece((x, y) => Math.floor(y / 12) % 2 ? [240, 238, 232] : [31, 40, 64]));
+ok(pc && /^(Off-white|White|Ivory) \/ navy$|^Navy \/ (off-white|white|ivory)$/.test(pc.name), `stripes name both colours: ${pc && pc.name}`);
+pc = P.pieceColour(piece(() => [86, 96, 58]));
+ok(pc && pc.name === "Olive" && /^#[0-9A-F]{6}$/.test(pc.hex), `olive chinos with folds stay Olive ${pc && pc.hex}`);
+ok(P.pieceColour({ data: new Uint8ClampedArray(400), width: 10, height: 10 }) === null, "an empty cut-out gives no colour");
+
 console.log(`photo: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

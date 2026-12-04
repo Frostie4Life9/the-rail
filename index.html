@@ -392,6 +392,8 @@ label.f textarea{min-height:60px;resize:vertical}
 .settings code{background:var(--raised);padding:1px 5px;border-radius:4px;font-size:14px}
 .ver{color:var(--muted);font-size:13px;margin-top:28px}
 .fb-end{text-align:center;margin:36px 0 8px}
+.fhint{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin:-6px 0 12px}
+.fhint .sw{flex:none;width:14px;height:14px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
 .linkish{background:none;border:0;padding:8px 4px;font:inherit;font-size:14px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:36px}
 .fb-from{color:var(--muted);font-size:14px;margin:10px 0 0}
 .fb-from .linkish{padding:0 2px;min-height:0;font-size:14px}
@@ -950,7 +952,7 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <script src="live.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.04-h";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.04-i";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
 // Ties and belts only show up as filters once someone owns one.
 const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
@@ -1337,6 +1339,8 @@ const COLOURS = [["light denim","#A7B8CC"],["light blue","#A9C4DE"],["dark brown
   ["denim","#7C93B0"],["forest","#2F5B3F"],["olive","#56603A"],["sage","#9CB09A"],["mint","#A8D5C2"],["teal","#4F8C88"],["green","#3F7A4A"],
   ["charcoal","#3A3B3D"],["heather","#A3A5A6"],["grey","#8A8D90"],["gray","#8A8D90"],["lilac","#B9A6E0"],["purple","#6B4E9A"],["pink","#E3A5B8"],
   ["yellow","#E8C547"],["gold","#C9A045"]];
+// the app's measured-colour names (photo.js) that aren't above get their own swatch, so typed or auto-filled names both map
+(self.RailPhoto?.NAMES || []).forEach(([n, h]) => { const k = n.toLowerCase(); if (!COLOURS.some(c => c[0] === k)) COLOURS.push([k, h]); });
 function colourOf(str) {   // the earliest colour word wins ("white / green" is white); a longer phrase beats its own last word
   const s = String(str || "").toLowerCase(); let best = null, at = 1e9;
   for (const [k, h] of COLOURS) { const i = s.indexOf(k); if (i >= 0 && (i < at || (i === at && k.length > best[0].length))) { at = i; best = [k, h]; } }
@@ -1345,7 +1349,9 @@ function colourOf(str) {   // the earliest colour word wins ("white / green" is 
 const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const lum = h => { const [r, g, b] = rgbOf(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
 const chroma = h => { const c = rgbOf(h); return Math.max(...c) - Math.min(...c); };
-const fcOf = code => colourOf(item(code)?.colour).hex;
+const hexOk = h => typeof h === "string" && /^#[0-9a-f]{6}$/i.test(h);
+const pieceHex = it => it && hexOk(it.hex) ? it.hex : colourOf(it?.colour).hex;   // measured colour when the app took the photo
+const fcOf = code => pieceHex(item(code));
 const isCut = p => !!p && (p.startsWith("tiles/") || /\.(png|webp)$/.test(p));   // the owner's cut/ photos, or a cut-out made on the phone
 const rawCls = p => isCut(p) ? "" : "raw";
 const TORSO_RANK = {outerwear:0, blazer:0, knit:1, hoodie:1, crewneck:1, collared:2, dressshirt:2, polo:2, tee:3};
@@ -1574,7 +1580,7 @@ const hashOf = s => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >
 const PILE = [[6,40,34],[52,22,34],[28,70,36],[60,96,30],[3,128,36],[40,140,30],[72,8,24],[22,4,26],[76,150,22],[46,180,24],[12,190,24],[64,184,22]];
 const PILE_FEW = [[12,34,42],[50,52,38],[30,96,36]];   // a small pile sits in the middle instead of spread out
 const LOADS = [["darks", "Darks", "#1B1B1B"], ["colours", "Colours", "#C9442A"], ["lights", "Lights", "#F4F4F1"]];
-function loadOf(it) { const h = colourOf(it.colour).hex, L = lum(h), C = chroma(h); return L > .35 ? "lights" : C > 60 && L > .07 ? "colours" : "darks"; }
+function loadOf(it) { const h = pieceHex(it), L = lum(h), C = chroma(h); return L > .35 ? "lights" : C > 60 && L > .07 ? "colours" : "darks"; }
 const daysSince = iso => iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 864e5) : null;
 function viewHamper() {
   const list = inHamperList(), hn = hamperCount(), all = items();
@@ -2319,8 +2325,8 @@ async function cutBlob(blob, onProgress) {
   const k = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
   const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   const g = c.getContext("2d", {willReadFrequently: true}); g.drawImage(bmp, 0, 0, c.width, c.height);
-  const r = await RailCut.cut(g.getImageData(0, 0, c.width, c.height), onProgress);
-  if (!r.ok) return {ok: false, why: r.why, coverage: r.coverage, border: r.border, size: [c.width, c.height]};
+  const whole = g.getImageData(0, 0, c.width, c.height), r = await RailCut.cut(whole, onProgress);
+  if (!r.ok) return {ok: false, why: r.why, coverage: r.coverage, border: r.border, size: [c.width, c.height], colour: RailPhoto.pieceColour(whole, {x: .3, y: .3, w: .4, h: .4})};
   const src = document.createElement("canvas"); src.width = r.img.width; src.height = r.img.height;
   src.getContext("2d").putImageData(new ImageData(r.img.data, r.img.width, r.img.height), 0, 0);
   const out = document.createElement("canvas"); out.width = Math.round(r.img.width * r.scale); out.height = Math.round(r.img.height * r.scale);
@@ -2328,13 +2334,23 @@ async function cutBlob(blob, onProgress) {
   // WebP where the browser can write it (smaller), PNG otherwise (Safari hands back PNG for webp anyway)
   let b = await new Promise(ok => out.toBlob(ok, "image/webp", .9));
   if (!b || b.type !== "image/webp") b = await new Promise(ok => out.toBlob(ok, "image/png"));
-  return {ok: true, blob: b, ext: b.type === "image/webp" ? "webp" : "png", url: URL.createObjectURL(b)};
+  return {ok: true, blob: b, ext: b.type === "image/webp" ? "webp" : "png", url: URL.createObjectURL(b), colour: RailPhoto.pieceColour(r.img)};
 }
 const cutWarm = () => { try { RailCut.load().catch(() => {}); } catch {} };   // start the one-time download early
 
 function addItemSheet() {
-  const st = {blob:null, url:"", how:"", cut:null, useCut:true, cutting:false, pct:0, cutWhy:""};
+  const st = {blob:null, url:"", how:"", cut:null, useCut:true, cutting:false, pct:0, cutWhy:"", auto:null};
   cutWarm();
+  // The colour is measured from the photo (photo.js pieceColour) and filled in as a plain clothing name. The person can
+  // change it; we only fill the field while it's empty or still holds what we filled.
+  const colourHint = () => `<span class="sw" style="background:${st.auto.hex}"></span>Measured from the photo${st.how === "auto" ? ", roughly (no white paper)" : ""}. Change it if it's off.`;
+  const fillColour = (sh, c, fromCut) => {
+    const f = $("#a-colour", sh), h = $("#a-colour-hint", sh); if (!f) return;
+    if (!c) { if (h) h.hidden = true; f.placeholder = "e.g. oatmeal"; return; }
+    if (!f.value.trim() || (st.auto && f.value.trim() === st.auto.name)) f.value = c.name;
+    st.auto = {...c, fromCut}; f.placeholder = "e.g. oatmeal";
+    if (h) { h.innerHTML = colourHint(); h.hidden = false; }
+  };
   const showUrl = () => st.cut && st.useCut ? st.cut.url : st.url;
   const cutRow = () => {
     if (!st.url) return "";
@@ -2350,7 +2366,8 @@ function addItemSheet() {
         ${st.url ? `<span class="how${st.how === "auto" ? " warn" : ""}">${st.how === "auto" ? "Colour is approximate. Retake with white paper in the box to fix it." : "Colour fixed with a white reference."}</span>` : ""}
         ${cutRow()}</div>
       <label class="f">Name<input id="a-name" placeholder="e.g. Waffle henley"></label>
-      <label class="f">Colour<input id="a-colour" placeholder="e.g. oatmeal"></label>
+      <label class="f">Colour<input id="a-colour" placeholder="${st.cutting ? "Measuring from the photo…" : "e.g. oatmeal"}"></label>
+      <p class="fhint" id="a-colour-hint"${st.auto ? "" : " hidden"}>${st.auto ? colourHint() : ""}</p>
       <label class="f">Type<select id="a-type">${typeEntries().map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>
       <p id="a-err" class="err" hidden></p>
       <div class="sheet-actions"><button class="btn ghost" data-a="cancel">Cancel</button><button class="btn primary" data-a="save"${st.cutting ? " disabled" : ""}>Add to closet</button></div>`;
@@ -2379,6 +2396,7 @@ function addItemSheet() {
         .catch(e => ({ok: false, why: navigator.onLine ? "the cut-out tool didn't load" : "offline"}));
       if (st.blob !== mine) return;             // retaken meanwhile
       st.cutting = false; st.cut = res.ok ? res : null; st.cutWhy = res.ok ? "" : res.why;
+      fillColour(sh, res.colour, res.ok);
       // a failed cut-out never throws, so tell the owner about it (numbers only, never the photo) to find patterns
       if (!res.ok) reportError(`Cut-out didn't work: ${res.why} (${r.cam ? (r.guided ? "live camera" : "camera") : "library"}, colour ${r.how}, piece ${Math.round((res.coverage || 0) * 100)}% of photo, border ${Math.round((res.border || 0) * 100)}%, ${res.size ? res.size.join("x") : "?"}, ${type})`);
       refresh(sh);
@@ -2395,6 +2413,8 @@ function addItemSheet() {
       if (!st.blob || !name || !colour) { err.hidden = false; err.textContent = "Add a photo, a name and a colour."; return; }
       const id = Math.random().toString(36).slice(2, 8), full = `photos/items/${todayStr()}_${id}.jpg`;
       const it = {code:null, name, colour, type, slot: TYPES[type], avoid:false, uncalibrated: st.how === "auto", colour_ref: st.how || "auto", photo: full, added: todayStr()};
+      // keep the measured colour unless they renamed it to a different colour (then their word wins, and so does its swatch)
+      if (st.auto && colourOf(colour).name === colourOf(st.auto.name).name) it.hex = st.auto.hex;
       const uploads = [{path: full, b64: await blobToB64(st.blob)}];
       imgCache.set(full, st.url);
       if (st.cut && st.useCut) {
