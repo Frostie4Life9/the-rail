@@ -936,7 +936,7 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <script src="cutout.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.04-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.04-b";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"]];
 const TYPES = {tee:"top",collared:"top",crewneck:"top",hoodie:"top",knit:"top",outerwear:"layer",
   trousers:"bottom",joggers:"bottom",shorts:"bottom",shoes:"shoes",socks:"socks",cap:"cap"};
@@ -1639,7 +1639,7 @@ function viewSettings() {
     <p id="cfg-msg" class="err" hidden></p></details>` : ""}
     ${S.synced && configured() ? `<p>Last synced ${new Date(S.synced).toLocaleString()}.${queue.length ? ` ${queue.length} change(s) waiting.` : ""}</p>` : ""}
     ${me && isAccount() ? reportHtml() : ""}
-    <p class="ver">The Rail ${VERSION}. <a href="privacy.html" style="color:inherit">Privacy</a>.${(!isAccount() && cfg.token) || cfg.me?.owner ? ` <a href="https://github.com/Frostie4Life9/the-rail/tree/v1-archive" style="color:inherit">old version (v1)</a>` : ""}</p></div>`;
+    <p class="ver">The Rail ${VERSION}. <a href="privacy.html" style="color:inherit">Privacy</a>.</p></div>`;
 }
 function rulesHtml() {
   const r = myRules(), chip = (k, v, l) => `<button class="chip" aria-pressed="${r[k] === v}" data-act="rule" data-k="${k}" data-v="${v}">${l}</button>`;
