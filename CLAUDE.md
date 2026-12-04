@@ -76,6 +76,17 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   friends get `RULES_FRIEND`. `engineRules()` maps them to the engine's `{cap, labShortSleeve}`; `myOccasions()` hides
   the Lab / Church chips. Hidden pieces and pooled pieces (`qty`) stay per item; any socks can become a pool from the
   piece sheet. Test: `node test/rules.mjs <data> <out>`.
+- Style focus (since 2026.12.04-h): `rules.styles` (one or more of casual, smart, bizcas, business; saved with `setRules`,
+  missing = casual) in Settings → "Styles you dress for". Casual is the original engine, untouched (`test/styles.mjs` checks
+  this against the real closet). Each piece has a formality level 1-5 (`level()` in engine.js: type + name, nudged by fabric,
+  colour, graphics; `item.formality` overrides, set from the piece sheet's Dressiness chips, picking the guess clears it).
+  A non-casual `opts.style` keeps top/bottom/shoes inside `STYLES[k].lo..hi` (layer one lower; a slot with nothing in range
+  falls back to its dressiest pieces and is named in `gaps`), scores mean level vs `tgt` and the spread (FIXED policy
+  weights), adds a belt matched to the shoes (slots `belt`, `tie`) and a tie on business days, and drops the cap. With
+  2+ styles Today shows a "Dressing for" row (`rail.style` in localStorage) that Suggest fits follows; worn fits keep
+  `style`. New types: polo, dressshirt, blazer, chinos, slacks, loafers, dressshoes, tie, belt; `typeOrder()` puts the
+  dressy ones first in the camera chips and add sheet for dressier styles. Tests: `node test/styles.mjs <data>`,
+  `node test/styles-ui.mjs <data> <out>`.
 - First visit (`setupHtml()` on Today): a 3-step card (add pieces with per-category counts → check rules → first fits) shown
   while `inSetup()` (friends only): no fit logged yet and `setup_done` not set in wardrobe.json (the "hide this" link sets it via the
   `setupDone` op). Suggest fits names missing categories (`missingSlots()`). Test: `node test/onboarding.mjs <data> <out>`.

@@ -11,8 +11,13 @@
  *   opts = {today: "YYYY-MM-DD", weather: {hi, lo, rain (0-100), snow (bool), wind (mph)},
  *           occasion: {kind: "class"|"lab"|"lounge"|"out"|"church"|"errand", phase: "morning"|"day"|"evening"|"night"},
  *           n: 3, salt: 0, avoid: [codes to steer away from], exclude: [[codes], ...] fits already shown,
- *           rules: {cap: "always"|"optional"|"never", labShortSleeve}, weights}
+ *           rules: {cap: "always"|"optional"|"never", labShortSleeve}, weights,
+ *           style: "casual"|"smart"|"bizcas"|"business"}   (no style = casual, which is exactly how it always worked)
  *         (the old {alwaysCap: false} still works and means "optional")
+ *
+ * Style: every piece has a formality level from 1 (loungewear) to 5 (suit, tie, dress shoes), guessed from its type and
+ * name by level() and overridable with item.formality. A non-casual style keeps the fit inside that style's range
+ * (STYLES), mixes levels sensibly, adds a tie (business) and a belt that matches the shoes, and drops the cap.
  *
  * Works in the browser (window.RailEngine) and in Node (module.exports).
  */
@@ -43,6 +48,9 @@
     sockDefault: 0.6, sockMatch: 0.8, sockEcho: 1, sockOff: -0.8, sockBrownBlack: -0.5, sockLight: 0.2,
     // caps
     capMatch: 1, capNeutral: 0.2, capOff: -0.6, capCamel: 0.4, capRecent: -0.5, capMatchShoe: 0,
+    // style (smart casual and dressier only; policy, see FIXED)
+    styleUnder: -2.5, styleOver: -1.5, styleGap: -1.2, noJacket: -2, sockCasual: -1,
+    beltShoe: 1.2, beltClash: -2, beltOff: -0.4, tieContrast: 0.8, tieMatchy: -0.8, tieEcho: 0.5, tieBusy: -1.5,
   };
   /*tuned:start*/
   // learned 2026-11-24 from 153 fits over 29 days (test/engine-train.mjs)
@@ -53,7 +61,20 @@
   // Policy, not taste: rotation and safety stay at their hand values. Learning them from people who re-wear favourites
   // would switch rotation off, and safety rules rarely show up in the data at all.
   const FIXED = new Set(["recent2", "recent4", "fresh", "cold14", "newItem", "yBottom", "yShoe", "capRecent", "didnt", "sockDefault",
-    "churchUnder", "shortsCold", "wetSuede", "wetLight", "wetBeater", "wetLightBottom", "openToeCold"]);
+    "churchUnder", "shortsCold", "wetSuede", "wetLight", "wetBeater", "wetLightBottom", "openToeCold",
+    "styleUnder", "styleOver", "styleGap", "noJacket", "sockCasual", "beltShoe", "beltClash", "beltOff",
+    "tieContrast", "tieMatchy", "tieEcho", "tieBusy"]);
+
+  /* ------------------------------------------------------------------ styles (formality levels 1..5) */
+  // lo/hi: the levels a top, bottom or shoe may have (a layer may sit one below lo, e.g. a warm coat over business
+  // casual); tgt: the level the outfit should average. Casual has no range: it's the original engine, untouched.
+  const STYLES = {
+    casual:   {label: "Casual"},
+    smart:    {label: "Smart casual", lo: 2, hi: 4.5, tgt: 3, cap: "optional", belt: true, no: ["hoodie", "joggers"]},
+    bizcas:   {label: "Business casual", lo: 3, hi: 4.5, tgt: 3.8, cap: "never", belt: true, no: ["hoodie", "joggers", "shorts", "tee"]},
+    business: {label: "Business", lo: 4, hi: 5, tgt: 4.6, cap: "never", belt: true, tie: true, jacket: true, no: ["hoodie", "joggers", "shorts", "tee", "crewneck", "knit", "polo"]},
+  };
+  const styleOf = k => (k && STYLES[k] && STYLES[k].lo != null) ? STYLES[k] : null;
 
   /* ------------------------------------------------------------------ dates */
   const dayNum = s => Math.floor(Date.parse(s.slice(0, 10) + "T12:00:00Z") / 864e5);
@@ -86,21 +107,26 @@
 
   /* ------------------------------------------------------------------ per-item attributes (derived, overridable by item.attrs) */
   const cache = new WeakMap();
+  // keyed on the piece and what it's derived from, so an edit in the app (a new formality, a renamed piece) is picked up
+  const sigOf = it => [it.name, it.colour, it.type, it.note, it.formality, it.attrs && JSON.stringify(it.attrs)].join("\u0001");
   function attrs(it) {
-    if (cache.has(it)) return cache.get(it);
+    const hit = cache.get(it), sig = sigOf(it);
+    if (hit && hit.sig === sig) return hit.a;
     const n = String(it.name || "").toLowerCase(), c = String(it.colour || "").toLowerCase(),
       note = String(it.note || "").toLowerCase(), t = it.type;
     const a = {};
     const long = /long sleeve|\bls\b|rugby|overshirt|cardigan/.test(n);
-    a.sleeve = t === "tee" ? (long ? "long" : "short")
+    a.sleeve = t === "tee" || t === "polo" ? (long ? "long" : "short")
       : t === "collared" ? (long ? "long" : "short")
-        : t === "outerwear" ? (/vest/.test(n) ? "none" : "long") : "long";
+        : t === "dressshirt" ? (/short/.test(n) ? "short" : "long")
+          : t === "outerwear" ? (/vest/.test(n) ? "none" : "long") : "long";
     a.warmth = t === "tee" ? (long ? 1.5 : 1.0) : t === "collared" ? (/overshirt|fleece/.test(n) ? 2.4 : /cardigan/.test(n) ? 1.2 : long ? 2.0 : 1.1)
-      : t === "knit" ? 2.5 : t === "crewneck" ? 2.2 : t === "hoodie" ? 2.8
-        : t === "outerwear" ? (/vest/.test(n) ? 1.2 : 2.0) : 0;
+      : t === "polo" ? (long ? 1.5 : 1.1) : t === "dressshirt" ? (a.sleeve === "short" ? 1.1 : 1.8)
+        : t === "knit" ? 2.5 : t === "crewneck" ? 2.2 : t === "hoodie" ? 2.8
+          : t === "outerwear" ? (/vest/.test(n) ? 1.2 : /coat|parka|puffer/.test(n) ? 2.6 : 2.0) : t === "blazer" ? 1.8 : 0;
     // formality 0 (sweats) .. 3 (smart)
     const f = {hoodie: 0, joggers: 0, shorts: 0, crewneck: 1, tee: 1, collared: 1.8, knit: 2.5, cap: 1, socks: 1,
-      trousers: 1.5, outerwear: 1.5, shoes: 1}[t] ?? 1;
+      trousers: 1.5, outerwear: 1.5, shoes: 1, polo: 1.8, dressshirt: 2.6, blazer: 3, chinos: 2.2, slacks: 2.8, loafers: 2.6, dressshoes: 3}[t] ?? 1;
     a.formal = /camp shirt/.test(n) ? 1.5 : /rugby/.test(n) ? 1.5 : /polo/.test(n) ? 1.8 : /button-up/.test(n) ? 2.3
       : /barrel jeans|carpenter/.test(n) ? 1 : /cord|corduroy/.test(n) && t === "trousers" ? 1.5 : /linen/.test(n) ? 1.2
         : /pleated/.test(n) ? 2.6 : /chino/.test(n) ? 2.2 : /rockport/.test(n) ? 2.8 : /slip-on/.test(n) ? 1.8
@@ -120,12 +146,64 @@
     a.light = cs[0] ? cs[0].light : .5;
     // pieces that can be worn over a tee as a layer (hoodie, crewneck, sweater), vs. shells (jackets, vests, overshirts)
     a.over = t === "hoodie" || t === "crewneck" || t === "knit";
+    a.level = level(it, a);
     if (it.attrs) Object.assign(a, it.attrs);
-    cache.set(it, a);
+    cache.set(it, {sig, a});
     return a;
   }
 
+  /** Formality 1..5: 1 loungewear (sweats, graphic tees, slides), 2 casual (plain tees, hoodies, shorts, sneakers),
+   *  3 smart casual (polos, knits, dark jeans, chinos, leather sneakers), 4 business casual (button-ups, blazers, slacks,
+   *  loafers), 5 business (suit, tie, dress shoes). Starts from the type, reads the name, then nudges: up for wool,
+   *  leather, dark plain colours; down for graphics, loud colour, distressing, baggy or athletic cuts.
+   *  item.formality (1..5, set by the person) always wins. */
+  function level(it, a) {
+    const set = +it.formality;
+    if (set >= 1 && set <= 5) return set;
+    const n = String(it.name || "").toLowerCase(), t = it.type;
+    let L;
+    if (t === "tee") L = a.loud >= 1 ? 1 : 2;
+    else if (t === "hoodie") L = a.loud >= 1 ? 1.5 : 2;
+    else if (t === "crewneck") L = a.loud >= 1 ? 1.5 : 2;
+    else if (t === "joggers") L = /tailored|tech|pleated/.test(n) ? 2 : 1;
+    else if (t === "shorts") L = /gym|athletic|basketball|mesh|sweat|swim/.test(n) ? 1 : /chino|linen|tailored|pleated/.test(n) ? 2.5 : 2;
+    else if (t === "knit") L = /merino|cashmere|fine|turtleneck|quarter.?zip|polo/.test(n) ? 3.5 : 3;
+    else if (t === "polo") L = 3;
+    else if (t === "collared") L = /polo/.test(n) ? 3 : /oxford|button.?(up|down)|dress shirt|poplin|broadcloth/.test(n) ? 4
+      : /camp|flannel|overshirt|rugby|hawaiian|cuban|bowling|shacket|fleece|work shirt/.test(n) ? 2.5 : 3;
+    else if (t === "dressshirt") L = 4;
+    else if (t === "blazer") L = /suit/.test(n) ? 5 : 4;
+    else if (t === "outerwear") L = /suit jacket|sport ?coat|blazer/.test(n) ? 4.5 : /overcoat|top ?coat|pea ?coat|trench|wool coat|car coat/.test(n) ? 4
+      : /bomber|harrington|leather|suede|chore|field|quilted|barn|waxed/.test(n) ? 3 : /puffer|fleece|windbreaker|anorak|rain|shell|parka|track/.test(n) ? 2 : 2.5;
+    else if (t === "trousers") L = /suit|dress pant|slack|wool trouser/.test(n) ? 4.5 : /carpenter|barrel|cargo|baggy|work pant|sweat/.test(n) ? 2
+      : /chino|khaki/.test(n) ? 3 : /pleated|trouser/.test(n) ? 3.5 : /cord/.test(n) ? 3 : /jean|denim/.test(n) ? (a.light < .3 ? 3 : 2.5) : 2.5;
+    else if (t === "chinos") L = 3;
+    else if (t === "slacks") L = /suit/.test(n) ? 5 : 4;
+    else if (t === "shoes") L = /oxford|derby|brogue|wingtip|monk|dress shoe|cap.?toe/.test(n) ? 5 : /loafer|chelsea|chukka|rockport|dress boot/.test(n) ? 4
+      : /boot/.test(n) ? 3 : /leather sneaker|common projects|stan smith|court/.test(n) ? 3
+        : /birkenstock|slide|sandal|adilette|croc|flip/.test(n) ? 1 : 2;
+    else if (t === "loafers") L = 4;
+    else if (t === "dressshoes") L = 5;
+    else if (t === "socks") L = /dress|merino|wool|argyle|over.?the.?calf/.test(n) ? 4 : /athletic|ankle|no.?show|sport|gym|nike|crew/.test(n) ? 2 : 3;
+    else if (t === "tie") L = /knit/.test(n) ? 4 : 4.5;
+    else if (t === "belt") L = /canvas|web|braided|elastic/.test(n) ? 2.5 : /dress|leather/.test(n) ? 4 : 3.5;
+    else if (t === "cap") L = 1;
+    else L = 2;
+    if (!["shoes", "loafers", "dressshoes", "tie", "belt", "socks", "cap"].includes(t)) {
+      if (/wool|cashmere|merino|poplin|leather|tweed|flannel trouser/.test(n)) L += .5;
+      if (/distress|ripped|destroy|acid/.test(n)) L -= 1;
+      if (/oversized|baggy|athletic|gym/.test(n)) L -= .5;
+      if (/drawstring|elastic/.test(n)) L -= .5;
+      if (/short.?sleeve/.test(n) && (t === "collared" || t === "dressshirt")) L -= .5;
+      if (a.loud >= 2) L -= .5;
+      if (a.loud === 0 && a.light < .3 && NEUTRAL.has(a.fam) && L >= 2.5 && L < 4.5) L += .25;
+    }
+    return Math.max(1, Math.min(5, Math.round(L * 4) / 4));
+  }
+
   /* ------------------------------------------------------------------ laundry (same rules as the app) */
+  // Wears before the hamper for types an older laundry.json doesn't list yet (it only knew the original twelve).
+  const WASH = {polo: 1, dressshirt: 1, blazer: 10, chinos: 4, slacks: 4, loafers: 0, dressshoes: 0, tie: 0, belt: 0};
   function laundryState(data) {
     const L = data.laundry || {}, worn = (data.log && data.log.worn) || [];
     const stamp = code => [L.last_full, (L.washed || {})[code]].filter(Boolean).sort().pop() || "";
@@ -136,7 +214,7 @@
         if (q > 1) return Math.min(q, wears(it.code)) >= q;
         const t = (L.dirtied || {})[it.code];
         if (t && t > stamp(it.code)) return true;
-        const lim = (L.wash_after || {})[it.type] || 0;
+        const wa = L.wash_after || {}, lim = (it.type in wa ? wa[it.type] : WASH[it.type]) || 0;
         return lim > 0 && wears(it.code) >= lim;
       },
     };
@@ -148,7 +226,7 @@
     const ls = laundryState(data);
     const all = (data.wardrobe.items || []).filter(i => !i.retired);
     const avail = all.filter(i => !i.avoid && !ls.isDirty(i));
-    const bySlot = {layer: [], top: [], bottom: [], shoes: [], socks: [], cap: []};
+    const bySlot = {layer: [], top: [], bottom: [], shoes: [], socks: [], cap: [], tie: [], belt: []};
     avail.forEach(i => bySlot[i.slot] && bySlot[i.slot].push(i));
     const last = {}, count60 = {};
     worn.forEach(x => {
@@ -244,12 +322,25 @@
     if (/linen/.test(String(bottom.name).toLowerCase()) && f.start < 55) F.linenCold = (55 - f.start) / 7;
 
     // --- formality
-    const fs = [A.top.formal, A.bottom.formal, A.shoes.formal].concat(layer ? [A.layer.formal] : []);
-    const mean = fs.reduce((a, b) => a + b, 0) / fs.length, tgt = TARGET[o.kind] ?? 1.2;
-    if (mean < tgt) F.formUnder = tgt - mean; else F.formOver = mean - tgt;
-    if (o.kind === "church" && mean < tgt) F.churchUnder = tgt - mean;      // dressing down for church is a rule, not a taste
-    const gap = Math.max(...fs) - Math.min(...fs);
-    if (gap > 1.2) F.formGap = gap - 1.2;
+    const sty = styleOf(o.style);
+    if (!sty) {
+      const fs = [A.top.formal, A.bottom.formal, A.shoes.formal].concat(layer ? [A.layer.formal] : []);
+      const mean = fs.reduce((a, b) => a + b, 0) / fs.length, tgt = TARGET[o.kind] ?? 1.2;
+      if (mean < tgt) F.formUnder = tgt - mean; else F.formOver = mean - tgt;
+      if (o.kind === "church" && mean < tgt) F.churchUnder = tgt - mean;      // dressing down for church is a rule, not a taste
+      const gap = Math.max(...fs) - Math.min(...fs);
+      if (gap > 1.2) F.formGap = gap - 1.2;
+    } else {
+      // the day's style sets the bar instead of the occasion; the layer counts only if it's tailored (a coat is weather)
+      const ls = [A.top.level, A.bottom.level, A.shoes.level].concat(layer && A.layer.level >= sty.lo ? [A.layer.level] : []);
+      const mean = ls.reduce((a, b) => a + b, 0) / ls.length;
+      if (mean < sty.tgt - .15) F.styleUnder = sty.tgt - mean;
+      if (mean > sty.tgt + .6) F.styleOver = mean - sty.tgt - .6;
+      const gap = Math.max(...ls) - Math.min(...ls);
+      if (gap > 1.5) F.styleGap = gap - 1.5;
+      if (sty.jacket && !(layer && A.layer.level >= 4)) F.noJacket = 1;
+      if (layer && A.layer.level < sty.lo && f.start >= 50) F.styleUnder = (F.styleUnder || 0) + .5;   // a casual coat only when it's cold
+    }
 
     // --- colour
     const core = [[top, "top"], [bottom, "bottom"], [shoes, "shoes"]].concat(layer ? [[layer, "layer"]] : []);
@@ -327,8 +418,36 @@
     } else if (grp) F.sockOff = 1;
     if (a.fam === "brown" && shoeF === "black") F.sockBrownBlack = 1;
     if (["white", "cream"].includes(a.fam) && !["white", "cream"].includes(shoeF) && !attrs(out.shoes).openToe) F.sockLight = 1;
+    const sty = styleOf(out.style);
+    if (sty && sty.tgt >= 3.5 && a.level < 3) F.sockCasual = 3 - a.level;     // gym socks with loafers
     return F;
   }
+
+  // A belt reads with the shoes: brown with brown, black with black. Never brown with black.
+  function beltFeats(ctx, belt, out, note) {
+    const a = attrs(belt), s = attrs(out.shoes), F = {};
+    if (!a.fam || !s.fam) return F;
+    const dark = f => f === "black" || f === "charcoal";
+    const brown = f => ["brown", "tan", "camel", "rust"].includes(f);
+    if (a.fam === s.fam || (brown(a.fam) && brown(s.fam))) { F.beltShoe = 1; if (note) note.beltShoe = shortName(belt) + " matches the " + shortName(out.shoes); }
+    else if ((dark(a.fam) && brown(s.fam)) || (brown(a.fam) && dark(s.fam))) F.beltClash = 1;
+    else F.beltOff = 1;
+    return F;
+  }
+  // A tie stands out from the shirt and picks up something else in the outfit; a busy tie needs a plain shirt.
+  function tieFeats(ctx, tie, out, note) {
+    const a = attrs(tie), sh = attrs(out.top), F = {};
+    if (!a.fam) return F;
+    if (Math.abs(a.light - sh.light) >= .3) F.tieContrast = 1;
+    if (a.fam === sh.fam) F.tieMatchy = 1;
+    const g = groups(["layer", "bottom", "shoes", "socks"].filter(k => out[k]).map(k => [out[k], k])), grp = HUE[a.fam];
+    if (grp && g[grp] >= .5) { F.tieEcho = 1; if (note) note.tieEcho = "the tie picks up the " + shortName(["layer", "socks", "shoes", "bottom"].map(k => out[k]).find(it => it && attrs(it).colours.some(c => HUE[c.family] === grp)) || tie); }
+    const busy = /stripe|check|plaid|print|pattern|paisley|floral|multi/.test(String(tie.name + " " + tie.colour).toLowerCase());
+    if (busy && (sh.loud || /stripe|check|plaid|gingham/.test(String(out.top.name + " " + out.top.colour).toLowerCase()))) F.tieBusy = 1;
+    return F;
+  }
+  const beltable = b => !["joggers", "shorts"].includes(b.type);
+  const tieable = t => (t.type === "dressshirt" || t.type === "collared") && attrs(t).level >= 3.5;
 
   function capFeats(ctx, cap, out) {
     const a = attrs(cap), F = {};
@@ -354,11 +473,13 @@
     const tops = its.filter(i => i.slot === "top");
     let top = tops[0], layer = pick("layer") || null;
     if (tops.length >= 2) { top = tops.find(i => i.type === "tee") || tops[0]; layer = tops.find(i => i !== top); }   // tee under a hoodie / crewneck
-    return {top, layer, bottom: pick("bottom"), shoes: pick("shoes"), socks: pick("socks"), cap: pick("cap")};
+    return {top, layer, bottom: pick("bottom"), shoes: pick("shoes"), socks: pick("socks"), cap: pick("cap"), tie: pick("tie"), belt: pick("belt")};
   }
   function outfitFeats(ctx, o, wx, out) {
     if (!out.top || !out.bottom || !out.shoes) return null;
-    return merge(coreFeats(ctx, o, wx, out, null), out.socks ? sockFeats(ctx, out.socks, out) : {}, out.cap ? capFeats(ctx, out.cap, out) : {});
+    out = Object.assign({}, out, {style: o.style});
+    return merge(coreFeats(ctx, o, wx, out, null), out.socks ? sockFeats(ctx, out.socks, out) : {}, out.cap ? capFeats(ctx, out.cap, out) : {},
+      styleOf(o.style) && out.belt ? beltFeats(ctx, out.belt, out) : {}, styleOf(o.style) && out.tie ? tieFeats(ctx, out.tie, out) : {});
   }
   // Each person's own rules. Missing ones fall back to the original owner defaults (cap on every fit, lab-day sleeves).
   function normRules(r) {
@@ -378,7 +499,7 @@
   /* ------------------------------------------------------------------ main */
   function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   const defaults = opts => ({
-    o: Object.assign({kind: "class", phase: "day"}, opts.occasion || {}),
+    o: Object.assign({kind: "class", phase: "day"}, opts.occasion || {}, styleOf(opts.style) ? {style: opts.style} : {}),
     wx: Object.assign({hi: 60, lo: 45, rain: 0, snow: false, wind: 0}, opts.weather || {}),
     rules: normRules(opts.rules),
     w: opts.weights || W,
@@ -390,15 +511,33 @@
     const ctx = prepare(data, {today});
     const steer = new Set(opts.avoid || []);
     const rand = rng(dayNum(today) * 1009 + (opts.salt || 0) * 7919 + 17);
-    const B = ctx.bySlot, problems = [];
+    const B = ctx.bySlot, problems = [], gaps = [], sty = styleOf(o.style);
     ["top", "bottom", "shoes", "socks"].forEach(k => { if (!B[k].length) problems.push("No clean " + k + " available"); });
-    if (rules.alwaysCap && !B.cap.length) problems.push("No clean cap available");
-    if (problems.length) return {fits: [], problems};
+    // dressier styles drop the cap (smart casual: only when it helps)
+    const capRule = !sty ? rules.cap : sty.cap === "never" || rules.cap === "never" ? "never" : "optional";
+    if (capRule === "always" && !B.cap.length) problems.push("No clean cap available");
+    if (problems.length) return {fits: [], problems, gaps};
 
-    const shells = B.layer, overs = B.top.filter(i => attrs(i).over);
+    // the day's style: only pieces in its range (a layer may sit one level lower: a warm coat is about weather).
+    // A slot with nothing in range falls back to its dressiest clean pieces, and gaps says which slot that was.
+    let P = B;
+    if (sty) {
+      P = Object.assign({}, B);
+      const inRange = (it, slot) => !sty.no.includes(it.type) && attrs(it).level <= sty.hi && attrs(it).level >= sty.lo - (slot === "layer" ? 1 : 0);
+      for (const slot of ["top", "bottom", "shoes", "layer"]) {
+        const ok = B[slot].filter(i => inRange(i, slot));
+        if (ok.length || slot === "layer") { P[slot] = ok; continue; }
+        const pool = B[slot].filter(i => !sty.no.includes(i.type)).length ? B[slot].filter(i => !sty.no.includes(i.type)) : B[slot];
+        const best = Math.max(...pool.map(i => attrs(i).level));
+        P[slot] = pool.filter(i => attrs(i).level >= best - .5);
+        gaps.push(slot);
+      }
+    }
+
+    const shells = P.layer, overs = P.top.filter(i => attrs(i).over);
     const cands = [];
-    for (const top of B.top) for (const layer of [null].concat(shells, top.type === "tee" ? overs : []))
-      for (const bottom of B.bottom) for (const shoes of B.shoes) {
+    for (const top of P.top) for (const layer of [null].concat(shells, top.type === "tee" ? overs : []))
+      for (const bottom of P.bottom) for (const shoes of P.shoes) {
         const out = {top, layer, bottom, shoes};
         let s = dot(w, coreFeats(ctx, o, wx, out, null));
         if (labBreak(o, rules, out)) s -= HARD.lab;
@@ -412,10 +551,20 @@
     // socks and cap depend on what the outfit looks like, so they're picked per outfit
     pool.forEach(c => {
       let bs = -1e9, bc = -1e9;
+      if (sty) c.out.style = o.style;
       B.socks.forEach(k => { const v = dot(w, sockFeats(ctx, k, c.out)) + (rand() - .5) * .3; if (v > bs) { bs = v; c.out.socks = k; } });
-      if (rules.cap !== "never") B.cap.forEach(k => { const v = dot(w, capFeats(ctx, k, c.out)) + (rand() - .5) * .3; if (v > bc) { bc = v; c.out.cap = k; } });
-      if (rules.cap === "optional" && c.out.cap && bc <= 0) { c.out.cap = null; bc = 0; }   // only when a cap actually helps the fit
+      if (capRule !== "never") B.cap.forEach(k => { const v = dot(w, capFeats(ctx, k, c.out)) + (rand() - .5) * .3; if (v > bc) { bc = v; c.out.cap = k; } });
+      if (capRule === "optional" && c.out.cap && bc <= 0) { c.out.cap = null; bc = 0; }   // only when a cap actually helps the fit
       c.s += bs + (c.out.cap ? bc : 0);
+      // a belt with anything that has belt loops, matched to the shoes; a tie with a dress shirt on business days
+      if (sty && sty.belt && beltable(c.out.bottom) && B.belt.length) {
+        let bb = -1e9; B.belt.forEach(k => { const v = dot(w, beltFeats(ctx, k, c.out)) + (rand() - .5) * .2; if (v > bb) { bb = v; c.out.belt = k; } });
+        c.s += bb;
+      }
+      if (sty && sty.tie && tieable(c.out.top) && B.tie.length) {
+        let bt = -1e9; B.tie.forEach(k => { const v = dot(w, tieFeats(ctx, k, c.out)) + (rand() - .5) * .3; if (v > bt) { bt = v; c.out.tie = k; } });
+        c.s += bt;
+      }
     });
     pool.sort((a, b) => b.s - a.s);
 
@@ -436,15 +585,16 @@
     }
     const fits = picked.map(c => {
       const out = c.out, note = {};
-      const F = merge(coreFeats(ctx, o, wx, out, note), sockFeats(ctx, out.socks, out, note));
+      const F = merge(coreFeats(ctx, o, wx, out, note), sockFeats(ctx, out.socks, out, note),
+        out.belt ? beltFeats(ctx, out.belt, out, note) : {}, out.tie ? tieFeats(ctx, out.tie, out, note) : {});
       // reasons: the features that added the most to this fit's score, in plain words
       const why = Object.keys(note).filter(k => k !== "warmOK" && (w[k] || 0) * (F[k] || 0) > .3).sort((a, b) => w[b] * F[b] - w[a] * F[a]).map(k => note[k]);
       if (note.warmOK) why.unshift(note.warmOK);
-      const items = [out.layer, out.top, out.bottom, out.socks, out.shoes, out.cap].filter(Boolean).map(i => i.code);
+      const items = [out.layer, out.top, out.tie, out.bottom, out.belt, out.socks, out.shoes, out.cap].filter(Boolean).map(i => i.code);
       return {name: fitName(out.top, out.layer, out.bottom), items, score: Math.round(c.s * 100) / 100, why: why.slice(0, 3),
-        capOptional: !!out.cap && (o.kind === "church" || rules.cap === "optional")};
+        capOptional: !!out.cap && (o.kind === "church" || capRule === "optional")};
     });
-    return {fits, problems};
+    return {fits, problems, gaps};
   }
 
   /** Several occasions in one day: later fits steer away from pieces the earlier ones used. */
@@ -563,7 +713,7 @@
       if (!base && !rivals.length) continue;
       const ctx = ctxs[x.date] || (ctxs[x.date] = prepare(before(x.date), {today: x.date}));
       const wx = x.weather || wxBy[x.date] || {hi: 60, lo: 45, rain: 0, snow: false, wind: 0};
-      const o = x.kind ? {kind: x.kind, phase: guessOccasion(x.occasion).phase} : guessOccasion(x.occasion);
+      const o = Object.assign(x.kind ? {kind: x.kind, phase: guessOccasion(x.occasion).phase} : guessOccasion(x.occasion), styleOf(x.style) ? {style: x.style} : {});
       const out = split(data, x.items), F = outfitFeats(ctx, o, wx, out);
       if (!F) continue;
       const add = (nOut, w, slot) => {
@@ -604,11 +754,11 @@
     const worn = ((data.log && data.log.worn) || []).filter(x => x.items && x.items.length >= 3);
     if (worn.length < min) return null;
     const goods = worn.map(x => ({date: x.date, items: x.items, when: x.occasion, weather: x.weather, weight: x.didnt ? .3 : 1,
-      occasion: x.kind ? {kind: x.kind, phase: guessOccasion(x.occasion).phase} : undefined}));
+      occasion: x.kind ? Object.assign({kind: x.kind, phase: guessOccasion(x.occasion).phase}, styleOf(x.style) ? {style: x.style} : {}) : undefined}));
     const pairs = makePairs(data, goods, {swaps: 2, randoms: 1, seed: worn.length}).concat(tastePairs(data));
     return train(pairs, W, {lambda: 0.08, iters: 200});
   }
 
-  return {suggest, suggestDay, scoreFit, check, prepare, attrs, feel, need, W, PRIOR, TUNED, HARD,
+  return {suggest, suggestDay, scoreFit, check, prepare, attrs, level, STYLES, feel, need, W, PRIOR, TUNED, HARD,
     FIXED, makePairs, tastePairs, train, accuracy, personalize, guessOccasion, parseWeather, split, outfitFeats};
 });

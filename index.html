@@ -96,8 +96,12 @@ img{display:block;max-width:100%}
 .btn svg{width:19px;height:19px;flex:none}
 .btn[disabled]{opacity:.5;pointer-events:none}
 .worn-badge{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:15px}
+.worn-badge svg{width:18px;height:18px;flex:none;color:var(--sage)}
 .filters{display:flex;gap:6px;overflow-x:auto;margin-top:18px;scrollbar-width:none;padding-bottom:2px}
 .filters::-webkit-scrollbar{display:none}
+.day-style{align-items:center}
+.lvl{margin-top:14px}.lvl .rl{margin:0;font-weight:700;font-size:14.5px}.lvl .filters{margin-top:8px}.lvl .chip{min-width:44px;justify-content:center}
+.day-style .rl{flex:none;margin:0 4px 0 0;font-size:13.5px;font-weight:600;color:var(--muted)}
 .chip{min-height:36px;padding:0 14px;border-radius:999px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);font-size:14px;font-weight:600;white-space:nowrap;color:var(--text);display:inline-flex;align-items:center}
 .chip[aria-pressed=true]{background:var(--text);color:var(--page);box-shadow:none}
 .setup{margin-top:22px;padding:24px 20px 20px;border-radius:24px;background:var(--surface)}
@@ -946,12 +950,28 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <script src="live.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.04-g";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
-const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"]];
+const VERSION = "2026.12.04-h";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
+// Ties and belts only show up as filters once someone owns one.
+const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
 const TYPES = {tee:"top",collared:"top",crewneck:"top",hoodie:"top",knit:"top",outerwear:"layer",
-  trousers:"bottom",joggers:"bottom",shorts:"bottom",shoes:"shoes",socks:"socks",cap:"cap"};
+  trousers:"bottom",joggers:"bottom",shorts:"bottom",shoes:"shoes",socks:"socks",cap:"cap",
+  polo:"top",dressshirt:"top",blazer:"layer",chinos:"bottom",slacks:"bottom",loafers:"shoes",dressshoes:"shoes",tie:"tie",belt:"belt"};
 const TYPE_LABEL = {tee:"Tee",collared:"Collared shirt",crewneck:"Crewneck",hoodie:"Hoodie",knit:"Sweater / knit",
-  outerwear:"Jacket / vest",trousers:"Pants / jeans",joggers:"Joggers",shorts:"Shorts",shoes:"Shoes",socks:"Socks",cap:"Cap"};
+  outerwear:"Jacket / vest",trousers:"Pants / jeans",joggers:"Joggers",shorts:"Shorts",shoes:"Shoes",socks:"Socks",cap:"Cap",
+  polo:"Polo",dressshirt:"Dress shirt",blazer:"Blazer / suit jacket",chinos:"Chinos",slacks:"Slacks / dress pants",loafers:"Loafers",
+  dressshoes:"Dress shoes",tie:"Tie",belt:"Belt"};
+// The type list (camera chips, add sheet) leads with what this person's styles actually use.
+const TYPE_ORDER = {
+  casual: ["tee","collared","crewneck","hoodie","knit","outerwear","trousers","joggers","shorts","shoes","socks","cap","polo","chinos","dressshirt","blazer","slacks","loafers","dressshoes","belt","tie"],
+  smart: ["polo","collared","knit","chinos","trousers","blazer","loafers","shoes","belt","tee","crewneck","outerwear","socks","dressshirt","slacks","dressshoes","tie","hoodie","joggers","shorts","cap"],
+  dressy: ["blazer","dressshirt","chinos","slacks","loafers","dressshoes","tie","belt","polo","knit","collared","outerwear","trousers","shoes","socks","tee","crewneck","hoodie","joggers","shorts","cap"],
+};
+const typeOrder = () => { const s = myStyles(); return TYPE_ORDER[s.some(k => k === "bizcas" || k === "business") ? "dressy" : s.includes("smart") ? "smart" : "casual"]; };
+const typeEntries = () => typeOrder().map(k => [k, TYPE_LABEL[k]]);
+// Wears before the hamper for types an older laundry.json doesn't list (it only knew the first twelve). Same as engine.js.
+const WASH_NEW = {polo:1, dressshirt:1, blazer:10, chinos:4, slacks:4, loafers:0, dressshoes:0, tie:0, belt:0};
+const washLim = type => { const wa = S.laundry?.wash_after || {}; return (type in wa ? wa[type] : WASH_NEW[type]) || 0; };
 const FILES = ["wardrobe.json","fit-log.json","laundry.json"];
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1051,7 +1071,7 @@ const saveQueue = () => ls("rail.queue", queue);
 const DEFAULTS = {
   "wardrobe.json": () => ({next_code:9001, items:[]}),
   "fit-log.json": () => ({planned:[], worn:[]}),
-  "laundry.json": () => ({wash_after:{tee:1,collared:2,knit:3,crewneck:3,hoodie:4,outerwear:10,trousers:4,joggers:3,shorts:2,cap:0,shoes:0,socks:1}, last_full:null, washed:{}, dirtied:{}}),
+  "laundry.json": () => ({wash_after:{tee:1,collared:2,knit:3,crewneck:3,hoodie:4,outerwear:10,trousers:4,joggers:3,shorts:2,cap:0,shoes:0,socks:1,...WASH_NEW}, last_full:null, washed:{}, dirtied:{}}),
 };
 const KEY = {"wardrobe.json":"wardrobe","fit-log.json":"log","laundry.json":"laundry"};
 
@@ -1091,9 +1111,17 @@ const OPS = {
 
 // Each person's own fit rules, saved in their wardrobe.json. Nothing saved yet → the owner keeps his original rules
 // (cap on every fit, lab days with short sleeves, church); a friend starts with caps only when they help, no lab, no church.
-const RULES_OWNER = {cap: "always", labDays: true, church: true};
-const RULES_FRIEND = {cap: "optional", labDays: false, church: false};
+const RULES_OWNER = {cap: "always", labDays: true, church: true, styles: ["casual"]};
+const RULES_FRIEND = {cap: "optional", labDays: false, church: false, styles: ["casual"]};
 const myRules = () => Object.assign({}, isOwnerUser() ? RULES_OWNER : RULES_FRIEND, S.wardrobe?.rules || {});
+// Style focus: one or more of these per person (rules.styles). Nothing saved = casual, which is the engine as it always was.
+const STYLE_LIST = [["casual", "Casual"], ["smart", "Smart casual"], ["bizcas", "Business casual"], ["business", "Business"]];
+const styleLabel = k => (STYLE_LIST.find(s => s[0] === k) || STYLE_LIST[0])[1];
+const myStyles = () => { const s = (myRules().styles || []).filter(k => STYLE_LIST.some(x => x[0] === k)); return s.length ? STYLE_LIST.map(x => x[0]).filter(k => s.includes(k)) : ["casual"]; };
+const dressy = () => myStyles().some(k => k !== "casual");
+// Which style today: the last one picked (kept on this phone), if it's still one of theirs.
+const dayStyle = () => { const k = ls("rail.style"); return myStyles().includes(k) ? k : myStyles()[0]; };
+const LEVELS = ["Loungewear", "Casual", "Smart casual", "Business casual", "Business"];
 const engineRules = () => { const r = myRules(); return {cap: r.cap, labShortSleeve: !!r.labDays}; };
 // First visit: a 3-step card on Today until the person logs their first fit (or skips it).
 const CORE_SLOTS = [["top", "Tops", 3], ["bottom", "Bottoms", 2], ["shoes", "Shoes", 1], ["socks", "Socks", 1]];
@@ -1102,7 +1130,8 @@ const missingSlots = () => CORE_SLOTS.filter(([k]) => !slotCount(k)).map(([, l])
 const inSetup = () => !isOwnerUser() && !!S.wardrobe && !S.wardrobe.setup_done && !(S.log?.worn || []).length;
 function rulesSummary() {
   const r = myRules();
-  return [{always: "a cap on every fit", optional: "caps when they help", never: "no caps"}[r.cap], r.labDays ? "lab days" : "no lab days", r.church ? "church fits" : "no church fits"].join(", ");
+  const st = myStyles();
+  return [st.map(styleLabel).join(" and ").toLowerCase() + (st.length > 1 ? " styles" : " style"), {always: "a cap on every fit", optional: "caps when they help", never: "no caps"}[r.cap], r.labDays ? "lab days" : "no lab days", r.church ? "church fits" : "no church fits"].join(", ");
 }
 function setupHtml() {
   const n = items().length, closetOk = !missingSlots().length, rulesOk = !!S.wardrobe?.rules;
@@ -1201,7 +1230,7 @@ function isDirty(code) {
   const it = item(code); if (!it) return false;
   if (poolSize(code)) return pairsClean(code) <= 0;   // only "dirty" once every pair is used
   if (manualDirty(code)) return true;
-  const lim = (S.laundry?.wash_after || {})[it.type] || 0;
+  const lim = washLim(it.type);
   return lim > 0 && wearsSinceWash(code) >= lim;
 }
 const hamper = () => items().filter(i => isDirty(i.code));
@@ -1319,7 +1348,7 @@ const chroma = h => { const c = rgbOf(h); return Math.max(...c) - Math.min(...c)
 const fcOf = code => colourOf(item(code)?.colour).hex;
 const isCut = p => !!p && (p.startsWith("tiles/") || /\.(png|webp)$/.test(p));   // the owner's cut/ photos, or a cut-out made on the phone
 const rawCls = p => isCut(p) ? "" : "raw";
-const TORSO_RANK = {outerwear:0, knit:1, hoodie:1, crewneck:1, collared:2, tee:3};
+const TORSO_RANK = {outerwear:0, blazer:0, knit:1, hoodie:1, crewneck:1, collared:2, dressshirt:2, polo:2, tee:3};
 const torso = codes => codes.filter(c => ["layer", "top"].includes(item(c)?.slot))
   .sort((a, b) => ((item(a).slot === "layer" ? -10 : 0) + (TORSO_RANK[item(a).type] ?? 2)) - ((item(b).slot === "layer" ? -10 : 0) + (TORSO_RANK[item(b).type] ?? 2)));
 // A look's colour: the first piece with real colour (outer layer first), else whatever it's mostly made of.
@@ -1474,6 +1503,12 @@ function installHint() {
     : "It opens full screen, like a regular app."}</span></div>
     <div class="actions">${ios ? "" : `<button class="btn small primary" data-act="install">Install</button>`}<button class="btn small ghost" data-act="a2hs-hide">Not now</button></div></div>`;
 }
+// More than one style: a row on Today picks today's (and Suggest fits follows it).
+function dayStyleHtml() {
+  const st = myStyles(); if (st.length < 2) return "";
+  const cur = dayStyle();
+  return `<div class="filters day-style" role="group" aria-label="Today's style"><span class="rl">Dressing for</span>${st.map(k => `<button class="chip" aria-pressed="${k === cur}" data-act="day-style" data-k="${k}">${styleLabel(k)}</button>`).join("")}</div>`;
+}
 function viewToday() {
   const d = new Date(), plan = todayPlan(), worn = wornOn(todayStr());
   const day = d.toLocaleDateString("en-US", {weekday:"long"}), date = d.toLocaleDateString("en-US", {month:"long", day:"numeric"});
@@ -1489,6 +1524,7 @@ function viewToday() {
       <div class="actions"><button class="btn primary" data-act="resync">Try again</button></div></div>`);
   out += installHint();
   if (inSetup() && !plan) return out + setupHtml();
+  out += dayStyleHtml();
   if (!items().length) return out + `<div class="empty"><h3>Your closet is empty</h3>Add a few pieces: a couple of tops, a pair of pants, shoes. Fits show up here once there's enough to mix.
       <div class="actions"><button class="btn primary" data-act="add-item">Add a piece</button></div></div>`;
   if (!plan) {
@@ -1522,7 +1558,7 @@ function viewCloset() {
     : closetFilter.startsWith("#") ? all.filter(i => colourOf(i.colour).hex === closetFilter) : all.filter(i => i.slot === closetFilter);
   const groups = colourGroups(all.filter(i => !i.avoid)), byC = closetFilter.startsWith("#");
   const named = groups.slice(0, 3).map(g => g.name);
-  const chips = [["all", `All ${all.length}`], ...SLOTS, ["hamper", `Hamper ${hl.length}`]];
+  const chips = [["all", `All ${all.length}`], ...slotsShown(), ["hamper", `Hamper ${hl.length}`]];
   return mast("Your", "Closet", {count: null}) +
     `<p class="sub" style="color:var(--muted);margin-top:14px">${plural(all.filter(i => !i.avoid).length, "piece")} in rotation, ${hl.length} in the hamper</p>
     ${!all.length ? "" : `<div class="cbar${byC ? " sel" : ""}" role="group" aria-label="Filter by colour">${groups.map(g => `<button data-filter="${g.hex}" aria-pressed="${closetFilter === g.hex}"
@@ -1654,7 +1690,10 @@ function viewSettings() {
 function rulesHtml() {
   const r = myRules(), chip = (k, v, l) => `<button class="chip" aria-pressed="${r[k] === v}" data-act="rule" data-k="${k}" data-v="${v}">${l}</button>`;
   const yn = (k, on, off) => `<div class="filters" role="group">${chip(k, true, on)}${chip(k, false, off)}</div>`;
+  const st = myStyles();
   return `<h2 class="sect">Your fit rules</h2><p>Suggest fits follows these. Hide a piece or set how many pairs you own from the piece itself in Closet.</p>
+    <p class="rl">Styles you dress for</p><div class="filters" role="group" aria-label="Styles">${STYLE_LIST.map(([k, l]) => `<button class="chip" aria-pressed="${st.includes(k)}" data-act="style-pick" data-k="${k}">${l}</button>`).join("")}</div>
+    <p>${st.length > 1 ? "Pick as many as you like. Today asks which one you need each day." : "Pick as many as you like. With more than one, Today asks which one you need each day."}${dressy() ? " Each piece gets a dressiness level from 1 to 5, guessed from its type. Change it from the piece in Closet." : ""}</p>
     <p class="rl">Caps</p><div class="filters" role="group" aria-label="Caps">${chip("cap", "always", "Every fit")}${chip("cap", "optional", "When it helps")}${chip("cap", "never", "Never")}</div>
     <p class="rl">Lab days</p>${yn("labDays", "Yes, short sleeves under the coat", "No lab days")}
     <p class="rl">Church</p>${yn("church", "Show church fits", "Don't")}
@@ -1799,12 +1838,12 @@ function wearNote(c, logged) {
   const pool = poolSize(c);
   if (pool) return {t: `${it.colour}, ${pairsClean(c)} of ${pool} pairs clean`, warn: false};
   if (isDirty(c) && !logged) return {t: `${it.colour}, in the hamper`, warn: true};
-  const lim = (S.laundry?.wash_after || {})[it.type] || 0;
+  const lim = washLim(it.type);
   if (!lim) return {t: it.colour, warn: false};
   const left = lim - wearsSinceWash(c) - (logged ? 0 : 1);
   return {t: `${it.colour}, ${left <= 0 ? "hamper after this" : `${left} more wear${left === 1 ? "" : "s"} before a wash`}`, warn: left <= 0};
 }
-function wearSheet({date, name, when, items: codes, n, weather, kind, suggested, passed}) {
+function wearSheet({date, name, when, items: codes, n, weather, kind, style, suggested, passed}) {
   const existing = wornOn(date).find(w => n ? w.from_plan === `${date}#${n}` : w.name === name);
   const st = {items:[...(existing?.items || codes)], name: existing?.name || name, photo:null, photoUrl: existing?.photo ? photoSrc(existing.photo) : ""};
   const paint = sh => {
@@ -1859,6 +1898,7 @@ function wearSheet({date, name, when, items: codes, n, weather, kind, suggested,
         const wx = weather || existing?.weather, k = kind || existing?.kind;
         if (wx) rec.weather = {hi: Math.round(wx.hi), lo: Math.round(wx.lo), rain: Math.round(wx.rain || 0), snow: !!wx.snow, wind: Math.round(wx.wind || 0)};
         if (k) rec.kind = k;
+        const sty = style || existing?.style; if (sty && sty !== "casual") rec.style = sty;   // the engine learns within that style
         const sug = suggested || existing?.suggested, pas = passed || existing?.passed;
         if (sug) rec.suggested = sug;
         if (pas && pas.length) rec.passed = pas;
@@ -1877,7 +1917,7 @@ function wearSheet({date, name, when, items: codes, n, weather, kind, suggested,
   });
 }
 
-const SLOT_ORDER = ["layer", "top", "bottom", "socks", "shoes", "cap"];
+const SLOT_ORDER = ["layer", "top", "tie", "bottom", "belt", "socks", "shoes", "cap"];
 const bySlot = codes => [...codes].sort((a, b) => SLOT_ORDER.indexOf(item(a)?.slot) - SLOT_ORDER.indexOf(item(b)?.slot));
 const dayName = d => {
   const y = new Date(Date.now() - 864e5).toLocaleDateString("en-CA");
@@ -1900,7 +1940,7 @@ function buildFit(start = {}) {
           <input type="date" id="b-date" max="${todayStr()}" value="${custom ? st.date : ""}" aria-label="Other day"></div>
         <div class="picked">${st.sel.length ? bySlot(st.sel).map(c => `<button data-b="unpick" data-code="${c}" style="--fc:${fcOf(c)}" aria-label="Remove ${esc(item(c)?.name || "piece")}">${img(item(c)?.photo, "", rawCls(item(c)?.photo))}</button>`).join("")
           : `<span class="hint">Nothing picked yet.</span>`}</div>
-        <div class="filters">${[["all", "All"], ...SLOTS].map(([k, l]) => `<button class="chip" aria-pressed="${st.f === k}" data-b="f" data-k="${k}">${l}</button>`).join("")}</div>
+        <div class="filters">${[["all", "All"], ...slotsShown()].map(([k, l]) => `<button class="chip" aria-pressed="${st.f === k}" data-b="f" data-k="${k}">${l}</button>`).join("")}</div>
         <div class="picker">${list.map(i => `<button data-b="pick" data-code="${i.code}" aria-pressed="${st.sel.includes(i.code)}" class="${st.sel.includes(i.code) ? "sel" : ""} ${isDirty(i.code) ? "dirty" : ""}"><span class="sw" style="--fc:${fcOf(i.code)}">${img(i.photo, "", rawCls(i.photo))}</span><span>${esc(i.name)}${isDirty(i.code) ? " · hamper" : ""}</span></button>`).join("")}</div>
         <div class="sheet-actions"><button class="btn ghost" data-b="cancel">Cancel</button>
           <button class="btn primary" data-b="next" ${st.sel.length ? "" : "disabled"}>Next${st.sel.length ? ` (${st.sel.length})` : ""}</button></div>`;
@@ -1950,7 +1990,12 @@ async function loadWx() {   // today's sheet first, then a free forecast (Open-M
 }
 function suggestSheet() {
   if (!window.RailEngine) return toast("The fit engine didn't load. Reload the app.");
-  const st = {kind: new Date().getHours() < 17 ? "class" : "lounge", salt: 0, wx: null, src: "", preset: null, rain: null, fits: [], shown: []};
+  const st = {kind: new Date().getHours() < 17 ? "class" : "lounge", style: dayStyle(), salt: 0, wx: null, src: "", preset: null, rain: null, fits: [], shown: []};
+  // a work style has no lounge fits, and its daytime chip reads "Work"
+  const occs = () => { const work = st.style === "bizcas" || st.style === "business";
+    return myOccasions().filter(o => !(work && o[0] === "lounge")).map(o => work && o[0] === "class" ? [o[0], "Work", o[2]] : o); };
+  const fixKind = () => { if (!occs().some(o => o[0] === st.kind)) st.kind = occs()[0][0]; };
+  fixKind();
   openSheet("", sh => {
     const weather = () => {
       const w = st.preset ? Object.assign({rain: 0, snow: false, wind: 0}, WX_PRESETS[st.preset]) : st.wx && Object.assign({}, st.wx);
@@ -1962,8 +2007,11 @@ function suggestSheet() {
       if (!w) return st.fits = [];
       const occ = OCCASIONS.find(o => o[0] === st.kind) || OCCASIONS[0];
       const r = RailEngine.suggest({wardrobe: S.wardrobe, log: S.log || {worn: [], planned: []}, laundry: S.laundry || DEFAULTS["laundry.json"]()},
-        {today: todayStr(), weather: w, occasion: {kind: st.kind, phase: occ[2]}, n: 3, salt: st.salt, exclude: st.shown, rules: engineRules(), weights: learnedWeights() || undefined});
+        {today: todayStr(), weather: w, occasion: {kind: st.kind, phase: occ[2]}, n: 3, salt: st.salt, exclude: st.shown, rules: engineRules(), weights: learnedWeights() || undefined, style: st.style});
       const miss = missingSlots();
+      // nothing in range for a slot: the engine used the dressiest pieces there are, so name the gap
+      const short = (r.gaps || []).map(g => ({top: "tops", bottom: "pants", shoes: "shoes"}[g])).filter(Boolean);
+      st.gap = !miss.length && short.length && r.fits.length ? `Your closet is short on ${styleLabel(st.style).toLowerCase()} ${short.join(" and ").replace(/, ([^,]*)$/, " and $1")}, so these use the dressiest ones you have.` : "";
       st.problems = miss.length ? ["Add " + miss.join(", ").replace(/, ([^,]*)$/, " and $1") + " to your closet first"] : r.problems; st.fits = miss.length ? [] : r.fits;
       // a small closet runs out of new combos fast: say so instead of quietly showing the same fit again
       const key = f => [...f].sort().join();
@@ -1975,11 +2023,13 @@ function suggestSheet() {
       const w = weather(), chip = (a, k, l, on) => `<button class="chip" aria-pressed="${on}" data-s="${a}" data-k="${k}">${l}</button>`;
       const line = w ? `${Math.round(w.lo)}–${Math.round(w.hi)}°F${w.rain >= 50 ? ", rain" : ""}${w.snow ? ", snow" : ""}${st.preset ? "" : `, ${st.src}`}` : "Checking the forecast…";
       sh.innerHTML = `<div class="grab"></div><h2>Suggest fits</h2><p class="lead">${esc(line)}. Built from your closet, your hamper and what you've worn lately.</p>
-        <div class="filters" role="group" aria-label="Occasion">${myOccasions().map(([k, l]) => chip("kind", k, l, st.kind === k)).join("")}</div>
+        ${myStyles().length > 1 ? `<div class="filters" role="group" aria-label="Style">${myStyles().map(k => chip("style", k, styleLabel(k), st.style === k)).join("")}</div>` : ""}
+        <div class="filters" role="group" aria-label="Occasion">${occs().map(([k, l]) => chip("kind", k, l, st.kind === k)).join("")}</div>
         <div class="filters" role="group" aria-label="Weather">${Object.keys(WX_PRESETS).map(k => chip("wx", k, k[0].toUpperCase() + k.slice(1), st.preset === k)).join("")}${chip("rain", "", "Rain", !!(w && w.rain >= 50))}</div>
         ${st.fits.map((f, i) => lookHtml({n: i + 1, total: st.fits.length, name: f.name, codes: bySlot(f.items), bob: false, noteLabel: "Why this works",
           note: (f.why.length ? f.why.map((x, j) => j ? x : x[0].toUpperCase() + x.slice(1)).join(". ") + "." : "") + (f.capOptional ? " Cap optional." : ""),
           acts: `<button class="btn primary big" data-s="wear" data-i="${i}">${ICON.check} Wearing this</button>`})).join("")}
+        ${st.gap ? `<p class="lead">${esc(st.gap)}</p>` : ""}
         ${st.repeat ? `<p class="lead">That's every fit your closet can make for this right now. Add a few more pieces for more variety.</p>` : ""}
         ${st.cold ? `<p class="lead">It's cold out and there's no clean jacket or coat in your closet yet. Add one so fits can layer up.</p>` : ""}
         ${st.problems.length ? `<p class="lead">${esc(st.problems.join(". "))}.${missingSlots().length ? "" : " Do laundry or unhide something."}</p>` : w && !st.fits.length ? `<p class="lead">Nothing fits those rules right now.</p>` : ""}
@@ -1993,14 +2043,15 @@ function suggestSheet() {
       const a = b.dataset.s;
       if (a === "close") return closeSheet();
       if (a === "kind") { st.kind = b.dataset.k; st.salt = 0; st.shown = []; return redo(); }
+      if (a === "style") { st.style = b.dataset.k; ls("rail.style", st.style); fixKind(); st.salt = 0; st.shown = []; redo(); return render(); }
       if (a === "wx") { st.preset = st.preset === b.dataset.k && st.wx ? null : b.dataset.k; /* no forecast to fall back on → keep it */ st.salt = 0; st.shown = []; return redo(); }
       if (a === "rain") { const w = weather(); st.rain = !(w && w.rain >= 50); st.salt = 0; st.shown = []; return redo(); }
       if (a === "again") { st.shown = st.shown.concat(st.fits.map(f => f.items)).slice(-12); st.salt++; return redo(); }
       if (a === "wear") {
-        const f = st.fits[+b.dataset.i], occ = myOccasions().find(o => o[0] === st.kind) || OCCASIONS.find(o => o[0] === st.kind);
+        const f = st.fits[+b.dataset.i], occ = occs().find(o => o[0] === st.kind) || OCCASIONS.find(o => o[0] === st.kind);
         // the other fits on screen and the batches passed over teach the engine what you chose; `suggested` shows any swaps you make
         const passed = st.fits.filter(g => g !== f).map(g => g.items).concat(st.shown).slice(0, 8);
-        sh.onclick = null; return wearSheet({date: todayStr(), name: f.name, when: occ[1], items: bySlot(f.items), weather: weather(), kind: st.kind, suggested: f.items, passed});
+        sh.onclick = null; return wearSheet({date: todayStr(), name: f.name, when: occ[1], items: bySlot(f.items), weather: weather(), kind: st.kind, style: st.style, suggested: f.items, passed});
       }
     };
   });
@@ -2012,7 +2063,7 @@ function pickItem(sh, slot, current, done) {
     const list = items().filter(i => !i.avoid && i.code !== current && (f === "all" || i.slot === f))
       .sort((a, b) => isDirty(a.code) - isDirty(b.code));
     sh.innerHTML = `<div class="grab"></div><h2>${current ? "Swap for…" : "Add a piece"}</h2>
-      <div class="filters">${[["all", "All"], ...SLOTS].map(([k, l]) => `<button class="chip" aria-pressed="${f === k}" data-pf="${k}">${l}</button>`).join("")}</div>
+      <div class="filters">${[["all", "All"], ...slotsShown()].map(([k, l]) => `<button class="chip" aria-pressed="${f === k}" data-pf="${k}">${l}</button>`).join("")}</div>
       <div class="picker">${list.map(i => `<button data-pick="${i.code}" class="${isDirty(i.code) ? "dirty" : ""}"><span class="sw" style="--fc:${fcOf(i.code)}">${img(i.photo, "", rawCls(i.photo))}</span><span>${esc(i.name)}${isDirty(i.code) ? " · hamper" : ""}</span></button>`).join("")}</div>
       <div class="sheet-actions"><button class="btn ghost" data-pb>Back</button></div>`;
   };
@@ -2025,9 +2076,17 @@ function pickItem(sh, slot, current, done) {
   sh.onchange = null; sh.scrollTop = 0;
 }
 
+// Dressiness 1..5 (engine.js level()): the guess from type and name, or what the person set. Picking the guess clears it.
+const levelGuess = it => Math.round(RailEngine.attrs(Object.assign({}, it, {formality: null})).level);
+function levelHtml(it) {
+  const guess = levelGuess(it), set = +it.formality || 0, cur = set || guess;
+  return `<div class="lvl"><p class="rl">Dressiness</p><div class="filters" role="group" aria-label="Dressiness">${[1, 2, 3, 4, 5].map(v =>
+    `<button class="chip" aria-pressed="${v === cur}" data-i="lvl" data-v="${v}" aria-label="${v}, ${LEVELS[v - 1]}">${v}</button>`).join("")}</div>
+    <p class="lead">${LEVELS[cur - 1]}${set && set !== guess ? `. You set this, the guess was ${guess}.` : set ? "." : ", guessed from its type and name. Tap to change it."}</p></div>`;
+}
 function itemSheet(code) {
   const it = item(code), worn = (S.log?.worn || []).filter(x => x.items.includes(code));
-  const lim = (S.laundry?.wash_after || {})[it.type] || 0, w = wearsSinceWash(code);
+  const lim = washLim(it.type), w = wearsSinceWash(code);
   const pool = poolSize(code), used = pool ? pairsUsed(code) : 0;
   openSheet(`<div class="item-hero"><span class="ph" style="--fc:${fcOf(code)}">${img(it.photo, it.name, rawCls(it.photo))}</span><div><h2>${esc(it.name)}</h2>
       <p class="lead">${esc(it.colour)}, ${esc((TYPE_LABEL[it.type] || it.type).toLowerCase())}</p>
@@ -2036,6 +2095,7 @@ function itemSheet(code) {
         <div class="stepper"><span class="lead" style="margin:0">Pairs owned</span><button class="btn small ghost" data-i="qty-" aria-label="${pool <= 2 ? "Just one pair" : "One fewer pair"}">−</button><b>${pool}</b><button class="btn small ghost" data-i="qty+" aria-label="One more pair">+</button></div>`
       : manualDirty(code) ? `<p class="lead">In the hamper (you put it there).</p>`
         : lim ? `<p class="lead">${isDirty(code) ? `In the hamper after ${w} wear${w === 1 ? "" : "s"}.` : `${w} of ${lim} wears before the hamper.`}</p>` : ""}</div></div>
+    ${dressy() || it.formality ? levelHtml(it) : ""}
     <div class="sheet-actions">${pool ? (used ? `<button class="btn" data-i="wash">Washed all pairs</button>` : "") : isDirty(code) || (lim && w) ? `<button class="btn" data-i="wash">Mark washed</button>` : ""}
       ${!pool && !isDirty(code) ? `<button class="btn" data-i="hamper">Put in hamper</button>` : ""}
       ${!pool && it.slot === "socks" ? `<button class="btn ghost" data-i="pool">I own several of these</button>` : ""}
@@ -2053,6 +2113,10 @@ function itemSheet(code) {
           run("setItem", {code, patch:{qty: q < 2 ? 1 : q}}); toast(q < 2 ? "Just one now" : `${q} pairs`); return itemSheet(code);
         }
         if (b.dataset.i === "recut") return recutItem(code, b);
+        if (b.dataset.i === "lvl") {
+          const v = +b.dataset.v, g = levelGuess(it);
+          run("setItem", {code, patch: {formality: v === g ? null : v}}); toast(`Dressiness ${v}, ${LEVELS[v - 1].toLowerCase()}`); return itemSheet(code);
+        }
         if (b.dataset.i === "uncut") { run("setItem", {code, patch: {photo: it.photo_full, photo_cut: it.photo}}); toast("Showing the original photo"); return itemSheet(code); }
         if (b.dataset.i === "avoid") { run("setItem", {code, patch:{avoid: !it.avoid}}); toast(it.avoid ? "Hidden from fits" : "Back in rotation"); }
         closeSheet();
@@ -2069,7 +2133,8 @@ function itemSheet(code) {
    corrected photo; tap anything white to re-fix from that instead. Choosing from the library works too: no outline
    or crop, and the colour is fixed by a tap (or a gentle automatic nudge). */
 const SIL_OF = {tee:"tee", collared:"shirt", crewneck:"sweat", knit:"sweat", hoodie:"hoodie", outerwear:"jacket",
-  trousers:"pants", joggers:"pants", shorts:"shorts", shoes:"shoes", socks:"socks", cap:"cap"};
+  trousers:"pants", joggers:"pants", shorts:"shorts", shoes:"shoes", socks:"socks", cap:"cap",
+  polo:"tee", dressshirt:"shirt", blazer:"jacket", chinos:"pants", slacks:"pants", loafers:"shoes", dressshoes:"shoes", tie:"tie", belt:"belt"};
 // 300x400 frame; the garment area is x 18-282, y 20-324 and the paper box sits bottom-right (photo.js FRAME).
 const SIL = {
   // flat-laid, front view. Body roughly 0.75x as wide as it is long; short sleeves drop about 40 degrees from the shoulder.
@@ -2084,6 +2149,10 @@ const SIL = {
   shoes: `<path class="sil" d="M98 38 Q134 40 138 96 L136 270 Q130 312 98 312 Q66 312 62 270 L60 96 Q62 40 98 38 Z M202 38 Q238 40 240 96 L238 270 Q234 312 202 312 Q170 312 164 270 L162 96 Q166 40 202 38 Z"/>`,
   socks: `<path class="sil" d="M76 34 L126 34 L126 236 Q126 300 66 300 L42 300 Q26 272 52 254 L76 240 Z M174 34 L224 34 L224 236 Q224 300 164 300 L140 300 Q124 272 150 254 L174 240 Z"/>`,
   cap: `<path class="sil" d="M150 52 A92 92 0 1 1 149.9 52 Z"/><path class="det" d="M82 206 Q150 330 218 206"/>`,
+  // laid straight down the middle: knot, then the blade widening to its point
+  tie: `<path class="sil" d="M138 30 L162 30 L168 58 L156 70 L190 280 L150 320 L110 280 L144 70 L132 58 Z"/><path class="det" d="M144 70 L156 70"/>`,
+  // rolled up, buckle at the top
+  belt: `<path class="sil" d="M150 70 A100 100 0 1 1 149.9 70 Z M150 120 A50 50 0 1 0 150.1 120 Z" fill-rule="evenodd"/><rect class="det" x="128" y="58" width="44" height="26" rx="4"/>`,
 };
 const camOverlay = type => `<svg viewBox="0 0 300 400" preserveAspectRatio="none" aria-hidden="true">${SIL[SIL_OF[type] || "tee"]}
   <rect class="paper" x="${RailPhoto.FRAME.paper.x * 300}" y="${RailPhoto.FRAME.paper.y * 400}" width="${RailPhoto.FRAME.paper.w * 300}" height="${RailPhoto.FRAME.paper.h * 400}" rx="6"/>
@@ -2098,7 +2167,7 @@ function openCamera(type, file) {
     // live guide state: mode "static" (fixed outline), "loading" (model downloading), "live" (outlines what it sees)
     const L = {mode: "static", pc: null, prev: null, paper: null, busy: false, timer: 0, slow: 0, ready: false, path: "", pcOf: null};
     const GW = 90, GH = 120;   // the small grid the guide works on (3:4)
-    const typeChips = () => Object.entries(TYPE_LABEL).map(([k, l]) => `<button type="button" data-ct="${k}" aria-pressed="${k === st.type}">${esc(l)}</button>`).join("");
+    const typeChips = () => typeEntries().map(([k, l]) => `<button type="button" data-ct="${k}" aria-pressed="${k === st.type}">${esc(l)}</button>`).join("");
     el.innerHTML = `<div class="cam-top"><button class="cam-x" data-c="close" aria-label="Close camera"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="cam-types">${typeChips()}</div></div>
       <div class="cam-stage"><video playsinline muted autoplay></video><canvas hidden></canvas><div class="ov">${camOverlay(st.type)}</div><div class="cam-badge" hidden></div></div>
       <p class="cam-hint">${CAM_HINT}</p>
@@ -2282,7 +2351,7 @@ function addItemSheet() {
         ${cutRow()}</div>
       <label class="f">Name<input id="a-name" placeholder="e.g. Waffle henley"></label>
       <label class="f">Colour<input id="a-colour" placeholder="e.g. oatmeal"></label>
-      <label class="f">Type<select id="a-type">${Object.entries(TYPE_LABEL).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>
+      <label class="f">Type<select id="a-type">${typeEntries().map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>
       <p id="a-err" class="err" hidden></p>
       <div class="sheet-actions"><button class="btn ghost" data-a="cancel">Cancel</button><button class="btn primary" data-a="save"${st.cutting ? " disabled" : ""}>Add to closet</button></div>`;
     ["a-name", "a-colour", "a-type"].forEach((id, i) => { if (keep[i] != null) $("#" + id, sh).value = keep[i]; });
@@ -2400,6 +2469,13 @@ document.addEventListener("click", async e => {
   if (act === "day") { const el = document.getElementById("e-" + a.dataset.d); if (el) el.scrollIntoView({behavior: "smooth", block: "start"}); return; }
   if (act === "rules-ok") { run("setRules", {patch: {}}); tab = "today"; render(); scrollTo(0, 0); return toast("Rules saved"); }
   if (act === "skip-setup") { run("setupDone", {}); return toast("Setup hidden. Suggest fits is on Today."); }
+  if (act === "style-pick") {
+    const k = a.dataset.k, cur = myStyles(), on = cur.includes(k);
+    if (on && cur.length === 1) return toast("Keep at least one style");
+    const next = STYLE_LIST.map(x => x[0]).filter(x => x === k ? !on : cur.includes(x));
+    return run("setRules", {patch: {styles: next}});
+  }
+  if (act === "day-style") { ls("rail.style", a.dataset.k); return render(); }
   if (act === "rule") {
     const k = a.dataset.k, v = a.dataset.v === "true" ? true : a.dataset.v === "false" ? false : a.dataset.v;
     return run("setRules", {patch: {[k]: v}});
