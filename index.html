@@ -952,7 +952,7 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <script src="live.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.04-j";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.04-k";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
 // Ties and belts only show up as filters once someone owns one.
 const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
@@ -1143,7 +1143,7 @@ function setupHtml() {
     <p class="lead">Three steps and it starts building fits from your own closet and the weather.</p>
     <ol>
       <li class="${closetOk ? "done" : step === 1 ? "now" : ""}"><b>Add your pieces</b>
-        <p>Lay each one flat on the floor with a corner of plain white printer paper in the frame. The paper keeps the colours true. A few tops and two bottoms give it enough to mix.</p>
+        <p>Lay each one flat with something plain white in the shot: printer paper, a receipt or a napkin all work. Phones tint every photo, and the white lets the app show your navy as navy, not black. A few tops and two bottoms give it enough to mix.</p>
         <div class="slots">${CORE_SLOTS.map(([k, l, want]) => { const c = slotCount(k); return `<span class="${c ? "ok" : ""}">${l} ${c}${c < want ? `/${want}` : ""}</span>`; }).join("")}<span class="${slotCount("cap") ? "ok" : ""}">Caps ${slotCount("cap")}, optional</span></div>
         <div class="actions"><button class="btn ${step === 1 ? "primary" : "ghost"}" data-act="add-item">${n ? "Add another piece" : "Add your first piece"}</button></div></li>
       <li class="${cls(2)}"><b>Check your fit rules</b>
@@ -2164,7 +2164,7 @@ const SIL = {
 const camOverlay = type => `<svg viewBox="0 0 300 400" preserveAspectRatio="none" aria-hidden="true">${SIL[SIL_OF[type] || "tee"]}
   <rect class="paper" x="${RailPhoto.FRAME.paper.x * 300}" y="${RailPhoto.FRAME.paper.y * 400}" width="${RailPhoto.FRAME.paper.w * 300}" height="${RailPhoto.FRAME.paper.h * 400}" rx="6"/>
   <text class="plab" text-anchor="middle" x="${(RailPhoto.FRAME.paper.x + RailPhoto.FRAME.paper.w / 2) * 300}" y="${(RailPhoto.FRAME.paper.y + RailPhoto.FRAME.paper.h / 2) * 400 + 4}">PAPER</text></svg>`;
-const CAM_HINT = "Lay it flat, hold the phone level above it and fill the outline. Slide plain white paper under the box so it fills it.";
+const CAM_HINT = "Lay it flat and fill the outline. Slide something plain white under the box (printer paper, a receipt, a napkin) so the colours come out true.";
 
 function openCamera(type, file) {
   return new Promise(done => {
@@ -2362,9 +2362,9 @@ function addItemSheet() {
   };
   const paint = sh => {
     const keep = ["a-name", "a-colour", "a-type"].map(id => $("#" + id, sh)?.value);
-    sh.innerHTML = `<div class="grab"></div><h2>Add a piece</h2><p class="lead">Lay it flat on the floor and shoot straight down. Keep a sheet of plain white paper nearby: it fixes the colour. The background comes off on its own.</p>
+    sh.innerHTML = `<div class="grab"></div><h2>Add a piece</h2><p class="lead">Lay it flat and shoot straight down, with something plain white in the shot, like printer paper, a receipt or a napkin. Phones tint every photo; the white lets the app show your navy as navy, not black. The background comes off on its own.</p>
       <div class="photo-pick">${st.url ? `<img src="${esc(showUrl())}" alt=""${st.cut && st.useCut ? ` class="cut"` : ""}>` : ""}<button class="btn small${st.url ? "" : " primary"}" data-a="camera">${st.url ? "Retake" : "Take photo"}</button><label class="btn small ghost">Choose photo<input type="file" accept="image/*" id="a-photo" class="sr"></label>
-        ${st.url ? `<span class="how${st.how === "auto" ? " warn" : ""}">${st.how === "auto" ? "Colour is approximate. Retake with white paper in the box to fix it." : "Colour fixed with a white reference."}</span>` : ""}
+        ${st.url ? `<span class="how${st.how === "auto" ? " warn" : ""}">${st.how === "auto" ? "Colour is approximate. Retake with something plain white in the shot to fix it." : "Colour fixed with a white reference."}</span>` : ""}
         ${cutRow()}</div>
       <label class="f">Name<input id="a-name" placeholder="e.g. Waffle henley"></label>
       <label class="f">Colour<input id="a-colour" placeholder="${st.cutting ? "Measuring from the photo…" : "e.g. oatmeal"}"></label>

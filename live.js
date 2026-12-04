@@ -186,8 +186,8 @@
     if (!pc) return { ready: false, say: "Point the camera at the piece, laid flat." };
     if (pc.edges >= 1) return { ready: false, say: "Move back a little. Part of the piece is cut off at the edge." };
     if (pc.area < 0.14) return { ready: false, say: "Move closer so the piece fills more of the frame." };
-    if (!paper) return { ready: false, say: "Put a sheet of plain white paper beside it, in the frame." };
-    if (paper.area < 0.012) return { ready: false, say: "The paper's too small to read. Move it closer to the piece." };
+    if (!paper) return { ready: false, say: "Add something plain white beside it, like printer paper, a receipt or a napkin. It keeps the colours true." };
+    if (paper.area < 0.012) return { ready: false, say: "The white is too small to read. Move it closer to the piece." };
     if (prev && iou(pc.box, prev.box) < 0.85) return { ready: false, say: "Hold still…" };
     if (!prev) return { ready: false, say: "Hold still…" };
     return { ready: true, say: "Ready. Take the photo." };
