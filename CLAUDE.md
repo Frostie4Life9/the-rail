@@ -100,6 +100,11 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
 - First visit (`setupHtml()` on Today): a 3-step card (add pieces with per-category counts → check rules → first fits) shown
   while `inSetup()` (friends only): no fit logged yet and `setup_done` not set in wardrobe.json (the "hide this" link sets it via the
   `setupDone` op). Suggest fits names missing categories (`missingSlots()`). Test: `node test/onboarding.mjs <data> <out>`.
+- Share a fit (since 2026.12.04-l): a share button on each Today look, each Suggest fits look and each Diary entry opens
+  `shareFit()`, which draws `fitCard()` (1080x1920 JPEG on a canvas: the look's paper sweep, the flat lay from `layPlace()`,
+  name, date, piece names, "the rail" mark) and hands it to the Web Share sheet (files), or downloads it where there's none.
+  Client only: no server record, no public link. The card is made before the Share tap because iOS refuses a share that
+  starts long after the tap. Test: `node test/share.mjs <data> <out> [fonts-dir]`.
 - Every change in the app is a named op (`OPS` in index.html) that is applied locally, queued, then
   re-applied to a fresh copy of the file and written with its sha — keep ops deterministic and replayable.
 - The daily "Morning fit sheet" scheduled task writes today's plan into fit-log.json via tools/rail.py.

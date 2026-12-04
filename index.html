@@ -173,6 +173,11 @@ img{display:block;max-width:100%}
 .fit .btn.big.primary{background:var(--text);border-color:var(--text);color:var(--page)}
 .fit .btn.round{background:color-mix(in srgb,var(--surface) 82%,transparent);border:0}
 .dots{display:flex;justify-content:center;gap:6px;margin-top:16px}
+.share-prev{margin:16px auto 0;width:min(100%,300px);aspect-ratio:9/16;border-radius:20px;overflow:hidden;background:var(--raised);display:grid;place-items:center;box-shadow:var(--shadow)}
+.share-prev img{width:100%;height:100%;object-fit:cover}
+.entry .share{width:36px;height:36px;margin:-8px -6px -8px 0;display:grid;place-items:center;color:var(--muted);flex:none}
+.entry .share svg{width:19px;height:19px}
+.entry .top .rt{display:flex;align-items:center;gap:6px}
 .dots button{width:7px;height:7px;border-radius:99px;background:color-mix(in srgb,var(--text) 20%,transparent);transition:width .3s,background .3s;padding:0}
 .dots button[aria-current=true]{width:24px;background:var(--text)}
 .more{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:22px}
@@ -952,7 +957,7 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <script src="live.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.04-k";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.04-l";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
 // Ties and belts only show up as filters once someone owns one.
 const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
@@ -1369,6 +1374,7 @@ const ICON = {
   pen: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>`,
   plus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`,
   clock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
+  share: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-2"/></svg>`,
   prev: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>`,
   next: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`,
 };
@@ -1398,7 +1404,7 @@ const LAY = {
   bottom: [{l:55,t:31,w:42,r:3,z:2}], shoes: [{l:5,t:57,w:29,r:-7,z:4}], socks: [{l:37,t:67,w:10,r:12,z:4}], cap: [{l:1,t:0,w:24,r:-10,z:5}],
   extra: [{l:66,t:2,w:24,r:8,z:2}, {l:70,t:72,w:24,r:-6,z:4}, {l:46,t:82,w:20,r:5,z:4}, {l:84,t:44,w:16,r:-8,z:4}, {l:22,t:84,w:18,r:9,z:4}],
 };
-function layHtml(codes, {bob = true} = {}) {
+function layPlace(codes) {   // [[code, spot]] for the pieces that exist: shared by the flat lay and the share card
   const known = codes.filter(c => item(c)), placed = [], used = {torso:0, bottom:0, shoes:0, socks:0, cap:0, extra:0};
   const take = (k, c) => { const spot = LAY[k][used[k]]; if (spot) { used[k]++; placed.push([c, spot]); return true; } return false; };
   const rest = [];
@@ -1407,6 +1413,10 @@ function layHtml(codes, {bob = true} = {}) {
     const s = item(c).slot; if (!(LAY[s] && take(s, c))) rest.push(c);
   });
   rest.forEach((c, i) => take("extra", c) || placed.push([c, {l: 4 + (i % 5) * 19, t: 88, w: 14, r: 0, z: 6}]));
+  return {known, placed};
+}
+function layHtml(codes, {bob = true} = {}) {
+  const {known, placed} = layPlace(codes);
   return `<div class="lay${bob ? " bob" : ""}">${placed.map(([c, p], i) => {
     const it = item(c), dirty = isDirty(c), pool = poolSize(c);
     return `<button class="piece lp${dirty ? " dirty" : ""}" data-sx-key="${esc(c)}" data-act="item" data-code="${esc(c)}" aria-label="${esc(it.name)}"
@@ -1421,6 +1431,122 @@ function lookHtml({n, total, name, when, note, noteLabel = "Styling note", codes
     ${layHtml(codes, {bob})}
     ${note ? `<div class="swing"><p class="k">${esc(noteLabel)}</p><p>${esc(note)}</p></div>` : ""}
     <div class="actions">${acts}</div></article>`;
+}
+
+/* ---------------- share a fit ----------------
+   One look drawn as a 1080x1920 picture (Instagram story size, fine in a text too): the look's own paper sweep, the flat
+   lay, its name and date, and a small "the rail" mark. Made on the phone; it only goes where the person sends it. */
+const CARD = {W: 1080, H: 1920, page: "#E4E1E8", floor: "#D6D2DC", text: "#1D1825", muted: "#655F70"};
+function mixHex(a, b, p) {   // like CSS color-mix(in oklab, a p, b)
+  const lin = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+  const toLab = h => { const [r, g, b2] = rgbOf(h).map(lin);
+    const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b2), m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b2), q = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b2);
+    return [.2104542553 * l + .793617785 * m - .0040720468 * q, 1.9779984951 * l - 2.428592205 * m + .4505937099 * q, .0259040371 * l + .7827717662 * m - .808675766 * q]; };
+  const A = toLab(a), B = toLab(b), [L, M, S2] = A.map((v, i) => v * p + B[i] * (1 - p));
+  const l = (L + .3963377774 * M + .2158037573 * S2) ** 3, m = (L - .1055613458 * M - .0638541728 * S2) ** 3, q = (L - .0894841775 * M - 1.291485548 * S2) ** 3;
+  const out = [4.0767416621 * l - 3.3077115913 * m + .2309699292 * q, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * q, -.0041960863 * l - .7034186147 * m + 1.707614701 * q];
+  return "#" + out.map(v => { v = Math.max(0, Math.min(1, v)); v = v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055; return Math.round(v * 255).toString(16).padStart(2, "0"); }).join("");
+}
+async function photoUrl(path) {   // a same-origin URL the canvas can draw without being tainted
+  if (!path) return "";
+  if (path.startsWith("tiles/") || path.startsWith("blob:") || path.startsWith("data:")) return photoSrc(path);
+  if (imgCache.get(path)) return imgCache.get(path);
+  const u = await loadPrivatePhoto(path); if (u) imgCache.set(path, u); return u;
+}
+function loadImg(src) {
+  return new Promise(ok => { if (!src) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+}
+function wrapLines(ctx, text, max) {
+  const words = String(text).split(/\s+/).filter(Boolean), lines = [];
+  let cur = "";
+  words.forEach(w => { const t = cur ? cur + " " + w : w; if (cur && ctx.measureText(t).width > max) { lines.push(cur); cur = w; } else cur = t; });
+  if (cur) lines.push(cur);
+  return lines;
+}
+async function fitCard({name, codes, sub}) {
+  const {W, H} = CARD, fc = leadOf(codes), dark = lum(fc) <= .45;
+  try { await Promise.race([Promise.all([document.fonts.load('800 120px "Darker Grotesque"'), document.fonts.load('600 36px "Hanken Grotesk"')]), new Promise(ok => setTimeout(ok, 2500))]); } catch {}
+  const {known, placed} = layPlace(codes);
+  const pics = await Promise.all(placed.map(async ([c]) => loadImg(await photoUrl(item(c).photo))));
+  const logo = await loadImg("icons/rail-180.png");
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const x = cv.getContext("2d");
+  // the wall, then the floor curving forward out of it
+  let g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, mixHex(fc, CARD.page, .30)); g.addColorStop(.58, mixHex(fc, CARD.page, .20)); g.addColorStop(1, mixHex(fc, CARD.page, .20));
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const fTop = 1210, R = 170;
+  g = x.createLinearGradient(0, fTop, 0, H);
+  g.addColorStop(0, mixHex(fc, CARD.floor, .26)); g.addColorStop(1, mixHex(fc, CARD.floor, .12));
+  x.fillStyle = g; x.beginPath(); x.moveTo(-W * .1, H); x.lineTo(-W * .1, fTop + R);
+  x.ellipse(W / 2, fTop + R, W * .6, R, 0, Math.PI, 2 * Math.PI); x.lineTo(W * 1.1, H); x.closePath(); x.fill();
+  // the look's name, big and lowercase, shrunk to fit two lines
+  const title = String(name || "today's fit").toLowerCase(), tMax = W - 140;
+  let fs = 176, lines;
+  for (;; fs -= 8) { x.font = `800 ${fs}px "Darker Grotesque", "Hanken Grotesk", sans-serif`; lines = wrapLines(x, title, tMax); if ((lines.length <= 2 && lines.every(l => x.measureText(l).width <= tMax)) || fs <= 88) break; }
+  x.fillStyle = dark ? mixHex(fc, CARD.text, .75) : CARD.text; x.textBaseline = "alphabetic"; x.textAlign = "left";
+  let y = 250 + fs * .62;
+  lines.slice(0, 3).forEach((l, i) => { if (i) y += fs * .8; x.fillText(l, 70, y); });
+  y += Math.max(78, fs * .5);   // clear of descenders
+  if (sub) { x.font = '600 38px "Hanken Grotesk", system-ui, sans-serif'; x.fillStyle = mixHex(fc, CARD.muted, .40); x.fillText(sub, 72, y); }
+  // the flat lay, same spots as on Today, on a stage under the title
+  const sx = 60, sw = 960, sh = sw * 1.02, sy = Math.max(560, y + 70);
+  const order = placed.map((p, i) => [p, pics[i]]).sort((a, b) => a[0][1].z - b[0][1].z);
+  order.forEach(([[c, p], im]) => {
+    if (!im) return;
+    const cut = isCut(item(c).photo), w = p.w / 100 * sw, h = cut ? w * im.height / im.width : w * 1.25;
+    const left = sx + p.l / 100 * sw, top = sy + p.t / 100 * sh;
+    x.save(); x.translate(left + w / 2, top + h / 2); x.rotate(p.r * Math.PI / 180);
+    x.shadowColor = "rgba(29,24,37,.22)"; x.shadowBlur = 30; x.shadowOffsetY = 18;
+    if (cut) x.drawImage(im, -w / 2, -h / 2, w, h);
+    else {   // a plain photo: 4:5, cropped to fill, rounded corners
+      const k = Math.max(w / im.width, h / im.height), cw = w / k, ch = h / k;
+      x.beginPath(); x.roundRect ? x.roundRect(-w / 2, -h / 2, w, h, 30) : x.rect(-w / 2, -h / 2, w, h); x.fillStyle = "#fff"; x.fill();
+      x.shadowColor = "transparent"; x.clip();
+      x.drawImage(im, (im.width - cw) / 2, (im.height - ch) / 2, cw, ch, -w / 2, -h / 2, w, h);
+    }
+    x.restore();
+  });
+  // what's in it
+  x.font = '600 36px "Hanken Grotesk", system-ui, sans-serif'; x.fillStyle = mixHex(fc, CARD.muted, .30); x.textAlign = "center";
+  let ly = Math.min(sy + sh + 70, 1640);
+  wrapLines(x, bySlot(known).map(c => item(c).name).join(", "), 900).slice(0, 3).forEach(l => { x.fillText(l, W / 2, ly); ly += 48; });
+  // the mark
+  x.font = '800 64px "Darker Grotesque", "Hanken Grotesk", sans-serif';
+  const mw = x.measureText("the rail").width, ls = logo ? 64 : 0, gap = logo ? 18 : 0, mx = W / 2 - (ls + gap + mw) / 2, my = 1760;
+  if (logo) { x.save(); x.beginPath(); x.roundRect ? x.roundRect(mx, my - 50, ls, ls, 15) : x.rect(mx, my - 50, ls, ls); x.clip(); x.drawImage(logo, mx, my - 50, ls, ls); x.restore(); }
+  x.textAlign = "left"; x.fillStyle = mixHex(fc, CARD.text, .25); x.globalAlpha = .8; x.fillText("the rail", mx + ls + gap, my); x.globalAlpha = 1;
+  return new Promise(ok => cv.toBlob(ok, "image/jpeg", .92));
+}
+// The share sheet: the card is made first and shown, so the Share tap opens the phone's share menu straight away
+// (iPhones refuse a share that starts long after the tap).
+function shareFit({name, codes, date}) {
+  const sub = new Date((date || todayStr()) + "T12:00").toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"});
+  const fname = `the-rail-${String(name || "fit").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "fit"}.jpg`;
+  let file = null, url = "";
+  openSheet(`<h2>Share this fit</h2><p class="lead">A picture of the look, sized for stories and texts. It's made on your phone and only goes where you send it.</p>
+    <div class="share-prev"><p class="k">Making the picture…</p></div>
+    <div class="sheet-actions"><button class="btn ghost" data-sh="close">Close</button><button class="btn primary" data-sh="go" disabled>Share</button></div>`, sh => {
+    sh.onclick = async e => {
+      const b = e.target.closest("[data-sh]"); if (!b) return;
+      if (b.dataset.sh === "close") return closeSheet();
+      if (!file) return;
+      if (navigator.canShare && navigator.canShare({files: [file]})) {
+        try { await navigator.share({files: [file]}); } catch (err) { if (err && err.name !== "AbortError") toast("Couldn't open sharing. Long-press the picture to save it."); }
+        return;
+      }
+      const a = document.createElement("a"); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+      toast("Picture saved");
+    };
+    fitCard({name, codes, sub}).then(blob => {
+      if (sh.hidden || !sh.querySelector(".share-prev")) return;
+      if (!blob) { sh.querySelector(".share-prev").innerHTML = `<p class="k">Couldn't make the picture. Try again.</p>`; return; }
+      file = new File([blob], fname, {type: "image/jpeg"}); url = URL.createObjectURL(blob);
+      sh.querySelector(".share-prev").innerHTML = `<img src="${url}" alt="${esc(name)}, the share picture">`;
+      const go = sh.querySelector('[data-sh="go"]'); go.disabled = false;
+      if (!(navigator.canShare && navigator.canShare({files: [file]}))) go.textContent = "Save picture";
+    }).catch(() => { const p = sh.querySelector(".share-prev"); if (p) p.innerHTML = `<p class="k">Couldn't make the picture. Try again.</p>`; });
+  });
 }
 
 // Only pieces on screen bob: an observer toggles .on, so off-screen looks cost nothing.
@@ -1543,6 +1669,7 @@ function viewToday() {
     const isWorn = worn.some(w => w.from_plan === `${plan.date}#${f.n}`);
     const acts = (isWorn ? `<button class="btn big" data-act="wear" data-n="${f.n}">${ICON.check} Logged, edit</button>`
       : `<button class="btn primary big" data-act="wear" data-n="${f.n}">${ICON.check} Wearing this</button>`)
+      + `<button class="btn round" data-act="share" data-n="${f.n}" aria-label="Share this fit" title="Share this fit">${ICON.share}</button>`
       + (isOwnerUser() ? `<button class="btn round" data-act="tweak" data-n="${f.n}" aria-label="Tweak in Claude" title="Tweak in Claude">${ICON.pen}</button>` : "");
     return lookHtml({n: f.n, total, name: f.name, when: f.when, note: f.note, codes: f.items, acts});
   }).join("")}</div>`;
@@ -1651,7 +1778,7 @@ function viewWorn() {
   if (!inMonth.length) out += `<div class="empty"><h3>Nothing logged</h3>${diaryOff ? "No fits this month." : "Tap “Wearing this” on a look and it shows up here."}</div>`;
   out += inMonth.map(x => {
     const id = seen.has(x.date) ? "" : (seen.add(x.date), ` id="e-${x.date}"`);
-    return `<div class="entry"${id}><div class="top"><h3>${esc(x.name)}</h3><span class="k d">${esc(new Date(x.date + "T12:00").toLocaleDateString("en-US", {weekday:"short", month:"short", day:"numeric"}))}</span></div>
+    return `<div class="entry"${id}><div class="top"><h3>${esc(x.name)}</h3><span class="rt"><span class="k d">${esc(new Date(x.date + "T12:00").toLocaleDateString("en-US", {weekday:"short", month:"short", day:"numeric"}))}</span>${x.items.some(c => item(c)) ? `<button class="share" data-act="share-worn" data-i="${worn.indexOf(x)}" aria-label="Share ${esc(x.name)}" title="Share this fit">${ICON.share}</button>` : ""}</span></div>
     <div class="strip">${x.photo ? img(x.photo, "Mirror pic", "selfie") : ""}${bySlot(x.items).map(c => item(c) ? `<span class="sw" style="--fc:${fcOf(c)}">${img(item(c).photo, item(c).name, rawCls(item(c).photo))}</span>` : "").join("")}</div>
     ${x.worked ? `<p class="fb g">+ ${esc(x.worked)}</p>` : ""}${x.didnt ? `<p class="fb b">− ${esc(x.didnt)}</p>` : ""}
     ${(x.uncatalogued || []).length ? `<p class="mini-list">Also: ${x.uncatalogued.map(u => esc(u.name)).join(", ")}</p>` : ""}</div>`;
@@ -2035,7 +2162,7 @@ function suggestSheet() {
         <div class="filters" role="group" aria-label="Weather">${Object.keys(WX_PRESETS).map(k => chip("wx", k, k[0].toUpperCase() + k.slice(1), st.preset === k)).join("")}${chip("rain", "", "Rain", !!(w && w.rain >= 50))}</div>
         ${st.fits.map((f, i) => lookHtml({n: i + 1, total: st.fits.length, name: f.name, codes: bySlot(f.items), bob: false, noteLabel: "Why this works",
           note: (f.why.length ? f.why.map((x, j) => j ? x : x[0].toUpperCase() + x.slice(1)).join(". ") + "." : "") + (f.capOptional ? " Cap optional." : ""),
-          acts: `<button class="btn primary big" data-s="wear" data-i="${i}">${ICON.check} Wearing this</button>`})).join("")}
+          acts: `<button class="btn primary big" data-s="wear" data-i="${i}">${ICON.check} Wearing this</button><button class="btn round" data-s="share" data-i="${i}" aria-label="Share this fit" title="Share this fit">${ICON.share}</button>`})).join("")}
         ${st.gap ? `<p class="lead">${esc(st.gap)}</p>` : ""}
         ${st.repeat ? `<p class="lead">That's every fit your closet can make for this right now. Add a few more pieces for more variety.</p>` : ""}
         ${st.cold ? `<p class="lead">It's cold out and there's no clean jacket or coat in your closet yet. Add one so fits can layer up.</p>` : ""}
@@ -2054,6 +2181,7 @@ function suggestSheet() {
       if (a === "wx") { st.preset = st.preset === b.dataset.k && st.wx ? null : b.dataset.k; /* no forecast to fall back on → keep it */ st.salt = 0; st.shown = []; return redo(); }
       if (a === "rain") { const w = weather(); st.rain = !(w && w.rain >= 50); st.salt = 0; st.shown = []; return redo(); }
       if (a === "again") { st.shown = st.shown.concat(st.fits.map(f => f.items)).slice(-12); st.salt++; return redo(); }
+      if (a === "share") { const f = st.fits[+b.dataset.i]; sh.onclick = null; return shareFit({name: f.name, codes: bySlot(f.items)}); }
       if (a === "wear") {
         const f = st.fits[+b.dataset.i], occ = occs().find(o => o[0] === st.kind) || OCCASIONS.find(o => o[0] === st.kind);
         // the other fits on screen and the batches passed over teach the engine what you chose; `suggested` shows any swaps you make
@@ -2472,6 +2600,8 @@ document.addEventListener("click", async e => {
   const a = e.target.closest("#view [data-act]"); if (!a) return;
   const plan = todayPlan(), act = a.dataset.act;
   if (act === "wear") { const f = plan.fits.find(x => x.n === +a.dataset.n); return wearSheet({date: plan.date, name: f.name, when: f.when, items: f.items, n: f.n}); }
+  if (act === "share") { const f = plan.fits.find(x => x.n === +a.dataset.n); return shareFit({name: f.name, codes: f.items, date: plan.date}); }
+  if (act === "share-worn") { const x = (S.log?.worn || [])[+a.dataset.i]; return x && shareFit({name: x.name, codes: x.items, date: x.date}); }
   if (act === "tweak") return tweak(plan.fits.find(x => x.n === +a.dataset.n), plan);
   if (act === "log-own") return buildFit();
   if (act === "suggest") return suggestSheet();
