@@ -49,12 +49,20 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   `test/newcomer.mjs` walks a new tester's first look on a 360px iPhone and checks long titles.
 - Tests for accounts: `node test/worker.mjs` (Worker on a local D1) and `node test/accounts.mjs <out-dir>` (a friend's
   whole first visit in Playwright against the real Worker). Both need `miniflare@4`.
-- Adding a piece: `openCamera()` in index.html is an in-app viewfinder (getUserMedia) with a dashed outline per type
-  (`SIL`, 300x400 frame) and a box for a corner of white paper. `photo.js` (pure functions, `RailPhoto`) white-balances
+- Adding a piece: `openCamera()` in index.html is an in-app viewfinder (getUserMedia). Live guide (`live.js`, `RailLive`,
+  since 2026.12.04-d): the cut-out model runs on a 240x320 copy of the frame whenever the last run is done (~1/s), the
+  paper is found on a 90x120 copy (bright, near-colourless, roughly rectangular blob; not the piece itself) and both are
+  outlined; `verdict()` says what to change and turns outlines + shutter green when ready. The shot's colour is fixed from
+  the paper it found and cropped to the piece (`cropOf`). The model runs in ONNX Runtime's proxy worker so the page never
+  freezes (falls back to a fresh main-thread copy, `?direct`, if the worker can't start). Until the model loads, or if it
+  fails or takes >4 s a run 3 times, the fallback is a fixed dashed outline per type
+  (`SIL`, 300x400 frame) and a fixed paper box. `photo.js` (pure functions, `RailPhoto`) white-balances
   each shot from that paper (reads the brightest cluster in the box so half-covered paper still works, falls back to a gentle ±4% gray-world and says "approximate"; a shadow toe keeps near-blacks from being lifted or tinted), lets you tap anything white
   to re-fix, and the shot is cropped to the outline (`FRAME.garment`). Library photos: no outline/crop, tap-to-fix.
   Items record `colour_ref` (paper / tap / auto); `uncalibrated` is true for auto. Tests: `node test/photo.mjs`,
-  `node test/camera.mjs <data> <out> <flatlay.y4m> <library.jpg>` (Chromium fake camera; make the y4m with a warm cast).
+  `node test/camera.mjs <data> <out> <flatlay.y4m> <library.jpg>` (fixed-outline fallback, model blocked; Chromium fake camera; make
+  the y4m with a warm cast, limited-range BT.601 `C420`, or colours come out wrong), `node test/live.mjs` (guide unit tests) and
+  `node test/camera-live.mjs <data> <out>` (live guide with the real model; makes its own clips).
 - Background cut-out (`cutout.js`, `RailCut`): after a piece's photo is taken/chosen, the add sheet cuts the background off on the
   phone with U²-Net-p (`models/u2netp.onnx`, 4.6 MB) on ONNX Runtime Web (`vendor/ort/`, wasm, single thread since Pages
   can't send COOP/COEP), then refines edges with a guided filter, drops specks, defringes against the floor colour, crops,

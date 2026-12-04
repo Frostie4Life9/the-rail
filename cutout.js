@@ -164,16 +164,23 @@
     if (session) return session;
     if (loading) return loading;
     loading = (async () => {
-      const ort = await import(new URL("vendor/ort/ort.wasm.min.mjs", base()).href);
-      ort.env.wasm.wasmPaths = new URL("vendor/ort/", base()).href;
-      ort.env.wasm.numThreads = 1;                   // GitHub Pages can't send the headers threads need
       const res = await fetch(new URL(`models/${MODEL}`, base()).href);
       if (!res.ok) throw new Error("model " + res.status);
       const total = +res.headers.get("content-length") || MODEL_BYTES, reader = res.body.getReader(), parts = [];
       let got = 0;
       for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; onProgress && onProgress(Math.min(1, got / total)); }
       const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
-      session = { ort, s: await ort.InferenceSession.create(buf, { executionProviders: ["wasm"] }) };
+      // In a page, run the model in ONNX Runtime's own worker ("proxy"), so the live camera guide never freezes the
+      // page. If the worker can't start on some browser, load a second, fresh copy of the runtime and run it here.
+      const start = async (proxy, tag) => {
+        const ort = await import(new URL("vendor/ort/ort.wasm.min.mjs" + tag, base()).href);
+        ort.env.wasm.wasmPaths = new URL("vendor/ort/", base()).href;
+        ort.env.wasm.numThreads = 1;                 // GitHub Pages can't send the headers threads need
+        ort.env.wasm.proxy = proxy;
+        return { ort, proxy, s: await ort.InferenceSession.create(proxy ? buf.slice() : buf, { executionProviders: ["wasm"] }) };
+      };
+      if (root.document && typeof Worker !== "undefined") { try { session = await start(true, ""); return session; } catch (e) { /* fall through */ } }
+      session = await start(false, root.document ? "?direct" : "");
       return session;
     })();
     try { return await loading; } finally { loading = null; }

@@ -1,4 +1,4 @@
-// Add-a-piece camera, end to end with Chromium's fake camera playing a synthetic flat lay under warm light
+// Add-a-piece camera (fixed-outline fallback, model blocked), end to end with Chromium's fake camera playing a synthetic flat lay under warm light
 // (tee true colour 60,110,150; white paper in the paper box). Checks the outline, the paper colour fix, the crop,
 // tap-to-fix on a library photo, and that the piece + photo are saved.
 // Usage: node test/camera.mjs <seed-data-dir> <out-dir> <flatlay.y4m> <library.jpg>
@@ -44,6 +44,8 @@ await ctx.route("https://api.github.com/**", async r => {
 });
 await ctx.route("**/fonts.googleapis.com/**", r => r.abort());
 await ctx.route("https://api.open-meteo.com/**", r => r.abort());
+// no model here: this test covers the fixed-outline fallback; test/camera-live.mjs covers the live outline
+await ctx.route("**/models/**", r => r.abort());
 const page = await ctx.newPage();
 const errors = []; page.on("pageerror", e => errors.push(String(e)));
 await page.goto(base);
