@@ -107,12 +107,12 @@ await O.page.screenshot({ path: path.join(outDir, "2-owner-invites.png"), fullPa
 
 // 3. Now the friend gets in, to an empty closet
 await A.page.click("#fake-google");
-await A.page.waitForSelector(".setup >> text=Add your first piece");
+await A.page.waitForSelector(".setup >> text=Add a bunch");
 check(true, "invited friend signs in and lands on an empty closet");
 await A.page.screenshot({ path: path.join(outDir, "3-friend-empty.png") });
 
 // 4. Friend adds a piece with a photo; it saves to their account
-await A.page.click("[data-act=add-item]");
+await A.page.click(".setup [data-act=add-item]");
 await A.page.waitForSelector("#a-photo", { state: "attached" });
 const jpg = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==", "base64");
 await A.page.setInputFiles("#a-photo", { name: "tee.jpg", mimeType: "image/jpeg", buffer: jpg });
@@ -136,7 +136,7 @@ check(!ex.files["wardrobe.json"], "owner's closet stays separate");
 // 6. A second phone for the same friend sees the piece
 const A2 = await phone("friend@example.com", "f1", "Fran");
 await A2.page.waitForSelector("#fake-google"); await A2.page.click("#fake-google");
-await A2.page.waitForSelector(".setup >> text=Add another piece"); await A2.page.click("nav.tabs [data-tab=closet]");
+await A2.page.waitForSelector(".setup >> text=Add more"); await A2.page.click("nav.tabs [data-tab=closet]");
 await A2.page.waitForTimeout(2500); await A2.page.screenshot({ path: path.join(outDir, "4-friend-closet.png") }); await A2.page.waitForSelector("text=Waffle henley", { state: "attached" });
 check(true, "same friend on another phone sees their closet");
 await A2.page.screenshot({ path: path.join(outDir, "4-friend-closet.png") });
@@ -187,7 +187,7 @@ check(await O.page.isVisible(".sx-bar"), "the owner still sees the apps bar");
 check(!S.page.url().includes("code="), "address bar tidied");
 await S.page.screenshot({ path: path.join(outDir, "9-stranger-signin.png"), fullPage: true });
 await S.page.click("#fake-google");
-await S.page.waitForSelector(".setup >> text=Add your first piece");
+await S.page.waitForSelector(".setup >> text=Add a bunch");
 check(true, "stranger with a code signs up and lands on setup");
 check(!(await S.page.isVisible(".sx-bar")), "...and still doesn't after signing in");
 await S.page.click(".gear, [data-tab=settings]").catch(() => {});

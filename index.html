@@ -121,6 +121,10 @@ img{display:block;max-width:100%}
 .setup .slots span{font-size:13px;font-weight:600;line-height:1;padding:8px 11px;border-radius:999px;background:var(--raised);color:var(--muted)}
 .setup .slots span.ok{background:var(--sage);color:var(--sage-ink)}
 .setup .actions{margin-top:12px}
+.setup .rl{margin:14px 0 8px;font-weight:700;color:var(--text);font-size:14.5px}
+.setup .filters{margin-top:0;flex-wrap:wrap}
+.setup li p.warn{color:var(--amber)}
+.setup .town{font-weight:700;color:var(--text)}
 .setup .skip{margin-top:6px;font-size:13.5px;color:var(--muted);text-decoration:underline;background:none;padding:8px 0}
 .empty{margin-top:22px;padding:24px 20px;border-radius:24px;background:var(--surface);color:var(--muted)}
 .empty h3{color:var(--text);font-family:var(--display);font-weight:800;text-transform:lowercase;font-size:38px;line-height:.8;letter-spacing:-.015em;margin-bottom:12px}
@@ -322,6 +326,28 @@ label.f textarea{min-height:60px;resize:vertical}
 .cutbar .how{flex-basis:auto}
 .cutbar .chip:not([aria-pressed=true]){background:transparent}
 .cutbar progress{width:120px;height:6px;accent-color:var(--sage)}
+/* ---- "Add a bunch" review grid ---- */
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px 12px;margin-top:16px}
+.bcard{position:relative;min-width:0}
+.bph{display:block;width:100%;aspect-ratio:3/4;border-radius:16px;overflow:hidden;background:var(--raised);position:relative;padding:0}
+.bph img{width:100%;height:100%;object-fit:cover;display:block}
+.bph.cut{background:linear-gradient(180deg,var(--raised) 55%,var(--floor))}
+.bph.cut img{object-fit:contain;padding:8px;filter:var(--drop)}
+.bcard.busy .bph img{opacity:.55}
+.bspin{position:absolute;left:8px;right:8px;bottom:8px;font-size:12.5px;font-weight:600;padding:6px 9px;border-radius:10px;background:var(--surface);color:var(--muted);text-align:center}
+.bx{position:absolute;top:6px;right:6px;width:32px;height:32px;border-radius:16px;background:color-mix(in oklab,var(--surface) 86%,transparent);display:grid;place-items:center}
+.bx svg{width:14px;height:14px;stroke:var(--text);stroke-width:2.4;fill:none;stroke-linecap:round}
+.bn{display:block;margin-top:8px;font-size:14.5px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px}
+.bt .chip{min-height:30px;height:30px;padding:0 10px;font-size:12.5px}
+.bt .chip:not([aria-pressed=true]){background:transparent}
+.bt .chip.more{box-shadow:none;color:var(--muted);text-decoration:underline;padding:0 4px}
+.bw{font-size:12.5px;color:var(--amber);margin-top:6px;line-height:1.35}
+.link{background:none;padding:0;color:inherit;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.bfoot{text-align:center;margin-top:4px;font-size:13.5px;color:var(--muted)}
+.bunch{margin-top:14px;display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;background:var(--raised)}
+.bunch p{flex:1;font-size:13.5px;line-height:1.4;color:var(--muted)}
+.bunch p b{display:block;color:var(--text);font-size:14.5px}
 /* ---- add-a-piece camera (always dark, like a camera app) ---- */
 /* ---- add-a-piece camera ---- */
 .cam{position:fixed;inset:0;z-index:150;background:#0E0E0D;color:#F3F1EC;display:flex;flex-direction:column;align-items:center;
@@ -359,6 +385,17 @@ label.f textarea{min-height:60px;resize:vertical}
 .cam-shut:active::after{transform:scale(.9)}
 .cam-shut:disabled{opacity:.4}
 .cam-shut.ready{border-color:#7BC89A;box-shadow:0 0 0 6px rgba(123,200,154,.28);transition:box-shadow .2s,border-color .2s}
+/* "Add a bunch": the shutter fills with green while it's about to shoot on its own; a white flash on each shot */
+.cam-shut.arming{background:conic-gradient(#7BC89A calc(var(--arm, 0) * 360deg), transparent 0)}
+.cam-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.cam-flash.on{animation:camflash .35s ease-out}
+@keyframes camflash{from{opacity:.75}to{opacity:0}}
+.cam-auto{position:absolute;right:12px;bottom:12px;height:36px;padding:0 13px;border-radius:18px;border:0;background:rgba(0,0,0,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.cam-auto[aria-pressed=true]{background:#7BC89A;color:#0E0E0D}
+.cam-auto[hidden]{display:none}
+.cam-bot .cam-done{gap:8px;padding:0 14px 0 6px;font-weight:700}
+.cam-bot .cam-done:not(:has(img)){padding:0 16px}
+.cam-done img{width:32px;height:32px;border-radius:16px;object-fit:cover}
 .cam-use{height:54px;padding:0 26px;border-radius:27px;border:0;background:#F3F1EC;color:#111;font:inherit;font-size:16px;font-weight:800;cursor:pointer}
 .picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:12px 8px;margin-top:14px}
 .picker button{text-align:left;position:relative}
@@ -397,7 +434,7 @@ label.f textarea{min-height:60px;resize:vertical}
 .settings code{background:var(--raised);padding:1px 5px;border-radius:4px;font-size:14px}
 .ver{color:var(--muted);font-size:13px;margin-top:28px}
 .fb-end{text-align:center;margin:36px 0 8px}
-.fhint{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin:-6px 0 12px}
+.fhint{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin:8px 0 0}
 .fhint .sw{flex:none;width:14px;height:14px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
 .linkish{background:none;border:0;padding:8px 4px;font:inherit;font-size:14px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:36px}
 .fb-from{color:var(--muted);font-size:14px;margin:10px 0 0}
@@ -479,6 +516,99 @@ html.signed-out nav.tabs,html.signed-out .mast .gear{display:none}
 html:not(.rail-owner) body{padding-top:var(--safe-t)}
 .btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* closet insights: next best buy, trip, cost per wear, today's challenge */
+.smarts{display:flex;gap:6px;overflow-x:auto;margin-top:16px;scrollbar-width:none;padding-bottom:2px}
+.smarts::-webkit-scrollbar{display:none}
+.smarts .btn{flex:none;white-space:nowrap}
+.chal{margin-top:22px;padding:20px 20px 18px;border-radius:24px;background:var(--surface)}
+.chal h3{font-family:var(--display);font-weight:800;text-transform:lowercase;font-size:34px;line-height:.82;letter-spacing:-.015em;margin:8px 0 8px;overflow-wrap:anywhere}
+.chal p{color:var(--muted);font-size:14.5px;line-height:1.4}
+.chal .worn-badge{color:var(--text)}
+.chal .actions{margin-top:12px}
+.sheet .fine{color:var(--muted);margin-top:12px;line-height:1.4}
+.sheet .lead.warn{color:var(--amber)}
+.sheet .ins-h{margin:22px 0 6px;font-weight:700;font-size:14.5px}
+.ess{margin:0;padding:0 0 0 18px;color:var(--text);font-size:14.5px;line-height:1.45}
+.ess li{margin:4px 0}
+.buys{margin-top:16px;border-top:1px solid var(--line)}
+.buy{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.buy .sw{width:40px;height:40px;border-radius:12px;flex:none;box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--text) 14%,transparent)}
+.buy .t{flex:1;min-width:0}
+.buy .t b{display:block;font-weight:600;font-size:15.5px}
+.buy .t>span{display:block;font-size:13px;line-height:1.35;color:var(--muted);margin-top:2px}
+.buy .t .k{display:block;color:var(--sage);font-weight:700;margin:0 0 1px}
+.buy .n{flex:none;text-align:right;font-family:var(--display);font-weight:800;font-size:32px;line-height:.8;color:var(--text);font-variant-numeric:tabular-nums}
+.buy .n i{display:block;font:500 12px var(--body);font-style:normal;color:var(--muted);margin-top:4px}
+.buy.best .n{color:var(--sage)}
+.trip-sum{display:flex;gap:10px;margin-top:18px}
+.trip-sum div{flex:1;padding:12px 14px;border-radius:18px;background:var(--raised)}
+.trip-sum b{display:block;font-family:var(--display);font-weight:800;font-size:40px;line-height:.8;font-variant-numeric:tabular-nums}
+.trip-sum span{display:block;font-size:13px;color:var(--muted);margin-top:4px}
+.sheet button.prow{width:100%;text-align:left;background:none}
+.price{margin-top:4px}
+.price input{max-width:220px}
+.sheet .actions .fine{align-self:center}
+/* ---- design pass (2026.12.04, "Seamless" polish). Kept in one block on purpose: it tunes the rules above. ---- */
+/* the type scale: titles, section heads, card heads. Today's weekday stays the biggest thing in the app. */
+.mast h1,.mast .big .n{font-size:clamp(54px,16vw,88px)}
+.mast.hero h1{font-size:clamp(64px,19vw,104px)}
+.mast h1[style*="--fit"]{font-size:min(clamp(54px,16vw,88px),var(--fit))}
+.mast.hero h1[style*="--fit"]{font-size:min(clamp(64px,19vw,104px),var(--fit))}
+.mast .sub{margin-top:12px}
+.sect{font-size:clamp(32px,9.4vw,38px);margin:clamp(28px,8vw,36px) 0 12px}
+.empty h3{font-size:clamp(32px,9.4vw,38px)}
+.setup h3{font-size:clamp(38px,11.5vw,44px)}
+.sheet h2{font-size:clamp(40px,12.5vw,50px)}
+.item-hero h2{font-size:clamp(36px,11vw,46px)}
+.empty,.setup{margin-top:18px}
+/* a slim bar takes over once the big title has scrolled away: where you are, sync and Settings */
+.minibar{position:fixed;left:0;right:0;top:0;z-index:30;display:flex;align-items:center;gap:10px;
+  padding:calc(6px + var(--safe-t)) var(--sx-gut,16px) 6px;background:color-mix(in srgb,var(--page) 86%,transparent);
+  -webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 1px 0 var(--line);
+  transform:translateY(-110%);transition:transform .22s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.minibar.on{transform:none;pointer-events:auto}
+.minibar b{flex:1;min-width:0;font-family:var(--display);font-weight:800;text-transform:lowercase;font-size:30px;line-height:1;letter-spacing:-.01em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:3px}
+.minibar .sync{flex:none}
+.minibar .right{display:flex;align-items:center;gap:4px}
+html.signed-out .minibar{display:none}
+@media (prefers-reduced-motion:reduce){.minibar{transition:none}}
+/* chip rows run to the screen edge and fade on the side that has more, so a cut-off chip reads as "scroll" */
+.filters,.smarts{margin-left:calc(-1 * var(--bleed,var(--sx-gut,16px)));margin-right:calc(-1 * var(--bleed,var(--sx-gut,16px)));
+  padding-left:var(--bleed,var(--sx-gut,16px));padding-right:var(--bleed,var(--sx-gut,16px));scroll-padding-inline:var(--bleed,var(--sx-gut,16px))}
+.sheet{--bleed:20px}
+.settings .filters,.ed-photo .filters{margin-left:0;margin-right:0;padding-left:0;padding-right:0}
+.filters.more-r,.smarts.more-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent)}
+.filters.more-l,.smarts.more-l{-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px);mask-image:linear-gradient(90deg,transparent,#000 40px)}
+.filters.more-l.more-r,.smarts.more-l.more-r{-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 48px),transparent)}
+.filters .chip{flex:none}
+/* the closet colour bar sits on its own track, and every swatch has a faint edge: black shows on dark, white on light */
+.cbar{height:32px;padding:3px;gap:3px;border-radius:11px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);margin-top:18px}
+.cbar button,.cbar span{border-radius:6px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 18%,transparent)}
+.cbar.pal{height:26px;border-radius:9px}.cbar.pal span{border-radius:5px}
+@media (prefers-color-scheme:dark){.cbar{background:#3A3445;box-shadow:none}.cbar button,.cbar span{box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}}
+/* a small closet: two big columns, and the empty space asks for the next piece */
+.grid.few{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 16px}
+.grid.few .tile .nm{font-size:15px}.grid.few .tile .cl{font-size:13.5px}
+.add-tile{display:block;text-align:left;color:var(--muted)}
+.add-tile .ph{border-radius:22px;box-shadow:inset 0 0 0 1.5px var(--line);background:color-mix(in srgb,var(--surface) 50%,transparent);border:0}
+.add-tile .ph::after{display:none}
+.add-tile .ph svg{width:30px;height:30px;color:var(--sage)}
+.add-tile .nm{color:var(--text)}
+.pile:has(.none){height:130px}
+/* a sheet with more than two actions lays them out two to a row instead of squeezing labels onto three lines */
+.sheet-actions{flex-wrap:wrap}
+.sheet-actions .btn{flex:1 1 calc(50% - 5px);white-space:nowrap;padding:0 12px}
+.sheet-actions:has(> :nth-child(3)){position:static;padding-bottom:0}
+/* the bottom: a shorter tab bar; Add a piece folds to a round + once you scroll; messages float above both */
+nav.tabs .in{height:58px}
+body{padding-bottom:calc(96px + var(--safe-b))}
+.fab{bottom:calc(86px + var(--safe-b));height:54px;transition:padding .22s,width .22s,gap .22s;overflow:hidden;white-space:nowrap}
+html.scrolled .fab{width:54px;padding:0;gap:0;justify-content:center}
+html.scrolled .fab::after{content:"";display:none}
+.toast{bottom:calc(86px + var(--safe-b))}
+body:has(#view .fab) .toast{bottom:calc(152px + var(--safe-b))}
+body:has(#view .fab) .fb-end{margin-bottom:64px}
 </style>
 <!-- suite:css v11 · shared by Kitchen, Grocery, Lift, DishLog, Protocol, Rail, Game Log, Playback — edit tools/suite.py in the kitchen repo, not here -->
 <style id="suite-css">
@@ -1001,14 +1131,17 @@ html:not(.rail-owner) body{padding-top:var(--safe-t)}
 <div class="scrim" id="scrim" hidden></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>
 <div class="toast" id="toast" role="status"></div>
+<div class="minibar" id="minibar" inert><b id="mini-t"></b><span id="mini-sync" class="sync"></span><span id="mini-btns" class="right"></span></div>
 
 <script src="engine.js"></script>
+<script src="insights.js"></script>
 <script src="photo.js"></script>
 <script src="cutout.js"></script>
 <script src="live.js"></script>
+<script src="guess.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.04-m";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.04-o";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
 // Ties and belts only show up as filters once someone owns one.
 const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
@@ -1120,6 +1253,22 @@ const API = {
 };
 const Store = () => isAccount() ? API : GH;
 function b64utf8(str) { const b = new TextEncoder().encode(str); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); }
+/* Photos waiting to go up wait in the Cache API, not in the queue: localStorage holds about 5 MB, and a bunch of
+   pieces as base64 would blow past that (the queue would then quietly stop saving). The queue keeps only the path.
+   Each photo also goes in the private photo cache, so it shows right away and after a reload, before it syncs. */
+const OUTBOX = "rail-outbox";
+async function stashUpload(path, blob) {
+  try {
+    await (await caches.open(OUTBOX)).put(new Request(`/__outbox/${path}`), new Response(blob));
+    try { await (await caches.open("rail-private")).put(new Request(`/__private/${path}`), new Response(blob)); } catch {}
+    return {path, stash: true};
+  } catch { return {path, b64: await blobToB64(blob)}; }
+}
+async function outboxB64(path) {
+  try { const r = await (await caches.open(OUTBOX)).match(new Request(`/__outbox/${path}`)); return r ? blobToB64(await r.blob()) : null; }
+  catch { return null; }
+}
+const outboxDrop = path => { try { caches.open(OUTBOX).then(c => c.delete(new Request(`/__outbox/${path}`))); } catch {} };
 async function blobToB64(blob) { const r = new FileReader(); return new Promise((ok, no) => { r.onload = () => ok(r.result.split(",")[1]); r.onerror = no; r.readAsDataURL(blob); }); }
 
 /* ---------------- state ---------------- */
@@ -1196,24 +1345,39 @@ function rulesSummary() {
   return [st.map(styleLabel).join(" and ").toLowerCase() + (st.length > 1 ? " styles" : " style"), {always: "a cap on every fit", optional: "caps when they help", never: "no caps"}[r.cap], r.labDays ? "lab days" : "no lab days", r.church ? "church fits" : "no church fits"].join(", ");
 }
 function setupHtml() {
-  const n = items().length, closetOk = !missingSlots().length, rulesOk = !!S.wardrobe?.rules;
+  // rules count as checked once saved, except while they're being changed on this card (confirmed: false) until "These look right"
+  const n = items().length, closetOk = !missingSlots().length, rulesOk = !!S.wardrobe?.rules && S.wardrobe.rules.confirmed !== false;
   const step = !closetOk ? 1 : !rulesOk ? 2 : 3, cls = i => i < step ? "done" : i === step ? "now" : "later";
   const first = (cfg.me?.name || "").split(" ")[0];
   return `<section class="setup" aria-label="Set up The Rail"><h3>${first ? `Welcome, ${esc(first)}` : "Welcome to The Rail"}</h3>
     <p class="lead">Three steps and it starts building fits from your own closet and the weather.</p>
     <ol>
       <li class="${closetOk ? "done" : step === 1 ? "now" : ""}"><b>Add your pieces</b>
-        <p>Lay each one flat with something plain white in the shot: printer paper, a receipt or a napkin all work. Phones tint every photo, and the white lets the app show your navy as navy, not black. A few tops and two bottoms give it enough to mix.</p>
+        ${closetOk ? "" : `<p>Lay each one flat with something plain white in the shot: printer paper, a receipt or a napkin all work. Phones tint every photo, and the white lets the app show your navy as navy, not black. With Add a bunch the camera stays open: swap pieces and it shoots, cuts out and names each one for you.</p>`}
         <div class="slots">${CORE_SLOTS.map(([k, l, want]) => { const c = slotCount(k); return `<span class="${c ? "ok" : ""}">${l} ${c}${c < want ? `/${want}` : ""}</span>`; }).join("")}<span class="${slotCount("cap") ? "ok" : ""}">Caps ${slotCount("cap")}, optional</span></div>
-        <div class="actions"><button class="btn ${step === 1 ? "primary" : "ghost"}" data-act="add-item">${n ? "Add another piece" : "Add your first piece"}</button></div></li>
+        <div class="actions"><button class="btn ${step === 1 ? "primary" : "ghost"}" data-act="add-bunch">${n ? "Add more" : "Add a bunch"}</button><button class="btn ghost" data-act="add-item">One piece</button></div></li>
       <li class="${cls(2)}"><b>Check your fit rules</b>
-        <p>${rulesOk ? "Set: " : "Starting with "}${esc(rulesSummary())}.</p>
-        ${step >= 2 ? `<div class="actions"><button class="btn ${step === 2 ? "primary" : "ghost"}" data-tab="settings">${rulesOk ? "Change rules" : "Check rules"}</button></div>` : ""}</li>
+        ${step === 2 ? quickRulesHtml() : `<p>${rulesOk ? "Set: " : "Starting with "}${esc(rulesSummary())}.</p>
+        ${step > 2 ? `<div class="actions"><button class="btn ghost" data-tab="settings">Change rules</button></div>` : ""}`}</li>
       <li class="${cls(3)}"><b>Get your first fits</b>
         <p>${step === 3 ? "Pick one you'd wear and tap Wearing this. That's how it learns your taste." : step === 2 ? "Right after your rules." : "Unlocks once you've added a top, a bottom, shoes and socks."}</p>
         ${step === 3 ? `<div class="actions"><button class="btn primary" data-act="suggest">Suggest fits</button></div>` : ""}</li>
     </ol>
     <button class="skip" data-act="skip-setup">I know my way around, hide this</button></section>`;
+}
+// Setup step 2, right on the card: the few rules that change the fits most (styles, caps, the weather's town), so a
+// new tester doesn't have to go find them in Settings. The rest (lab days, church) stay in Settings.
+function quickRulesHtml() {
+  const r = myRules(), st = myStyles();
+  // Provo is the default town; nudge when the phone's clock says they're somewhere else
+  let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch {}
+  const far = !cfg.place && tz && tz !== "America/Denver" && tz !== "America/Boise";
+  return `<p class="rl">What do you dress for? Pick any.</p><div class="filters" role="group" aria-label="Styles">${STYLE_LIST.map(([k, l]) => `<button class="chip" aria-pressed="${st.includes(k)}" data-act="style-pick" data-k="${k}">${l}</button>`).join("")}</div>
+    <p class="rl">Caps</p><div class="filters" role="group" aria-label="Caps">${[["always", "Every fit"], ["optional", "When it helps"], ["never", "Never"]].map(([v, l]) => `<button class="chip" aria-pressed="${r.cap === v}" data-act="rule" data-k="cap" data-v="${v}">${l}</button>`).join("")}</div>
+    <p class="rl">Weather</p><p${far ? ` class="warn"` : ""}>Fits follow the forecast for <span class="town">${esc(cfg.place || "Provo, Utah")}</span>.${far ? " Not where you are? Set your town." : ""}</p>
+    <div class="inv-add"><input id="town" placeholder="Your town" autocomplete="address-level2" aria-label="Your town"><button class="btn ghost" data-act="set-town">Set</button></div>
+    <div class="actions"><button class="btn primary" data-act="rules-ok">These look right</button></div>
+    <p>Lab days and church fits are in Settings.</p>`;
 }
 // Testers aren't all students: their daytime chip reads "Day" (same engine kind as the owner's "Class").
 const myOccasions = () => { const r = myRules(); return OCCASIONS.filter(o => (o[0] !== "lab" || r.labDays) && (o[0] !== "church" || r.church))
@@ -1237,13 +1401,15 @@ async function flush() {
       const q = queue[0], def = OPS[q.op];
       // photos travel with the op that references them (`upload`, or `uploads` for a cut-out plus its original)
       for (const u of [q.payload.upload, ...(q.payload.uploads || [])].filter(u => u && !u.done)) {
-        try { await Store().put(u.path, u.b64, null, `Photo ${u.path}`); }
+        const b64 = u.stash ? await outboxB64(u.path) : u.b64;
+        if (b64 == null) { u.done = true; saveQueue(); continue; }        // the waiting photo is gone (site data cleared): keep the piece
+        try { await Store().put(u.path, b64, null, `Photo ${u.path}`); }
         catch (e) {
           if (e.status === 422) {}                                      // already uploaded on an earlier try
           else if ([400, 413, 507].includes(e.status)) toast(e.message);  // refused for good (too big, out of space): keep the piece, skip the photo
           else throw e;
         }
-        u.done = true; saveQueue();
+        u.done = true; saveQueue(); if (u.stash) outboxDrop(u.path);
       }
       delete q.payload.upload; delete q.payload.uploads; saveQueue();
       for (let attempt = 0; ; attempt++) {
@@ -1345,6 +1511,7 @@ function setSync() {
   const el = $("#sync"); if (!el) return;
   el.className = "sync" + (!online || queue.length ? " off" : "");
   el.textContent = syncing ? "Syncing…" : !online ? `Offline, ${queue.length} to sync` : queue.length ? `${queue.length} to sync` : S.synced ? "Synced" : "";
+  const mi = $("#mini-sync"); if (mi) { mi.className = el.className; mi.textContent = el.textContent; }
 }
 let sheetClosing = 0;   // a sheet opened while the last one is still sliding away must not be wiped by its timer
 function openSheet(html, onMount) {
@@ -1451,13 +1618,13 @@ function qtyHtml(code) {
   return `<span class="qty${clean <= Math.ceil(pool * .15) ? " low" : ""}" title="${clean} of ${pool} pairs clean">×${clean}</span>`;
 }
 // A tile: the cut-out on a soft swatch of its own colour (Closet, Diary, rails).
-function pieceHtml(code, {extra = ""} = {}) {
+function pieceHtml(code, {extra = "", note = ""} = {}) {
   const it = item(code);
   if (!it) return `<div class="piece tile"><div class="ph"></div><div class="nm">Unknown piece</div></div>`;
   const dirty = isDirty(code), pool = poolSize(code), clean = pool ? pairsClean(code) : 0;
   return `<div class="piece tile${dirty ? " dirty" : ""}${it.avoid ? " hidden-item" : ""}" data-sx-key="${esc(code)}" style="--fc:${fcOf(code)}">${extra}${qtyHtml(code)}
     <div class="ph">${img(it.photo, it.name, rawCls(it.photo))}${dirty && !pool ? `<span class="hp">In hamper</span>` : ""}</div>
-    <div class="nm">${esc(it.name)}</div><div class="cl">${pool ? `${clean} of ${pool} pairs clean` : dirty ? "In the hamper" : esc(it.colour)}${it.avoid ? ", hidden" : ""}</div></div>`;
+    <div class="nm">${esc(it.name)}</div><div class="cl">${note ? esc(note) : pool ? `${clean} of ${pool} pairs clean` : dirty ? "In the hamper" : esc(it.colour)}${it.avoid ? ", hidden" : ""}</div></div>`;
 }
 
 /* A flat lay: pieces placed like a styled product shot. Outer layer in front, what's under it peeking out,
@@ -1642,6 +1809,35 @@ if (bobMotion && bobMotion.addEventListener) bobMotion.addEventListener("change"
   watchBob();
 });
 
+/* ---------------- chrome: the slim title bar, the folding Add button, chip-row scroll hints ---------------- */
+// Once the big title has scrolled off, a slim bar shows where you are; past the first screenful Add a piece folds to a round +.
+function chrome() {
+  const mb = $("#minibar"); if (!mb) return;
+  const h = $("#view .mast h1");
+  $("#mini-t").textContent = h ? h.textContent : "";
+  $("#mini-btns").innerHTML = headBtns();
+  onScroll(); chipHints(document);
+}
+function onScroll() {
+  const mb = $("#minibar"), h = $("#view .mast h1");
+  const on = !!h && h.getBoundingClientRect().bottom < 4 && !document.documentElement.classList.contains("signed-out");
+  if (mb && mb.classList.contains("on") !== on) { mb.classList.toggle("on", on); mb.inert = !on; }
+  document.documentElement.classList.toggle("scrolled", scrollY > 140);
+}
+addEventListener("scroll", onScroll, {passive: true});
+// A chip row that runs off the screen fades on the side that has more.
+function chipHint(el) {
+  const max = el.scrollWidth - el.clientWidth;
+  el.classList.toggle("more-r", max > 2 && el.scrollLeft < max - 2);
+  el.classList.toggle("more-l", max > 2 && el.scrollLeft > 2);
+}
+function chipHints(root) { root.querySelectorAll(".filters,.smarts").forEach(chipHint); }
+document.addEventListener("scroll", e => { const t = e.target; if (t.classList && (t.classList.contains("filters") || t.classList.contains("smarts"))) chipHint(t); }, {passive: true, capture: true});
+addEventListener("resize", () => chipHints(document));
+let chipRaf = 0;   // sheets redraw themselves in many places; catch every new chip row
+new MutationObserver(() => { if (!chipRaf) chipRaf = requestAnimationFrame(() => { chipRaf = 0; chipHints(document); }); })
+  .observe(document.getElementById("sheet") || document.body, {childList: true, subtree: true});
+
 /* ---------------- views ---------------- */
 let lookIdx = 0;
 function render() {
@@ -1660,6 +1856,7 @@ function render() {
   if (tab === "settings") { if (!(cfg.session && cfg.me)) mountGsi(); else if (cfg.me.owner && invites === null) { invites = {invites: null}; loadInvites(); } }
   watchBob();
   setSync();
+  chrome();
 }
 // The looks slide sideways; the dots follow, and a redraw (after a sync) keeps you on the look you were on.
 function mountLooks() {
@@ -1722,24 +1919,24 @@ function viewToday() {
   const d = new Date(), plan = todayPlan(), worn = wornOn(todayStr());
   const day = d.toLocaleDateString("en-US", {weekday:"long"}), date = d.toLocaleDateString("en-US", {month:"long", day:"numeric"});
   const hn = hamperCount();
-  let out = `<header class="mast"><div class="row"><div class="right"><span id="sync" class="sync"></span>${headBtns()}</div></div>
+  let out = `<header class="mast hero"><div class="row"><div class="right"><span id="sync" class="sync"></span>${headBtns()}</div></div>
     <h1 style="${fitTitle(day)}">${esc(day)}</h1><p class="sub">${esc(date)}</p>${plan ? wxChips(plan.subtitle) : ""}</header>`;
-  if (S.log) out += `<div class="hamper"><span class="grow"><span class="dotp${hn ? "" : " ok"}" aria-hidden="true"></span>${hn ? `<span><b>${hn}</b> in the hamper</span>` : "Hamper's empty"}</span>
+  if (S.log && (hn || (items().length && !inSetup()))) out += `<div class="hamper"><span class="grow"><span class="dotp${hn ? "" : " ok"}" aria-hidden="true"></span>${hn ? `<span><b>${hn}</b> in the hamper</span>` : "Hamper's empty"}</span>
     ${hn ? `<button class="btn small ghost" data-tab="hamper">Open</button><button class="btn small" data-act="laundry">Did laundry</button>` : ""}</div>`;
   if (worn.length) out += `<p class="worn-badge" style="margin-top:12px">${ICON.check} Logged today: ${worn.map(w => esc(w.name)).join(", ")}</p>`;
   if (!S.log) return out + (!pullErr ? `<div class="empty"><h3>Loading your closet</h3>Pulling your closet down.</div>`
     : `<div class="empty"><h3>Couldn't load your closet</h3>${pullErr.status === 0 ? "You're offline. It loads as soon as you're connected."
       : `The Rail's server didn't answer (${esc(pullErr.message)}). Your closet is safe. Try again in a minute.`}
       <div class="actions"><button class="btn primary" data-act="resync">Try again</button></div></div>`);
-  out += installHint();
+  out += installHint() + batchWaitingHtml();
   if (inSetup() && !plan) return out + setupHtml();
   out += dayStyleHtml();
   if (!items().length) return out + `<div class="empty"><h3>Your closet is empty</h3>Add a few pieces: a couple of tops, a pair of pants, shoes. Fits show up here once there's enough to mix.
-      <div class="actions"><button class="btn primary" data-act="add-item">Add a piece</button></div></div>`;
+      <div class="actions"><button class="btn primary" data-act="add-bunch">Add a bunch</button><button class="btn ghost" data-act="add-item">One piece</button></div></div>`;
   if (!plan) {
     const last = (S.log.planned || [])[0];
     return out + `<div class="empty"><h3>No looks yet today</h3>${isOwnerUser() ? "The morning sheet lands at 6:59am." : "Tap Suggest fits and The Rail builds some from your closet and today's weather."}${last ? ` The last one was ${new Date(last.date + "T12:00").toLocaleDateString("en-US", {weekday:"long"})}.` : ""}
-      <div class="actions"><button class="btn primary" data-act="suggest">Suggest fits</button><button class="btn ghost" data-act="log-own">Build my own fit</button></div></div>`;
+      <div class="actions"><button class="btn primary" data-act="suggest">Suggest fits</button><button class="btn ghost" data-act="log-own">Build my own fit</button></div></div>` + chalHtml();
   }
   const total = plan.fits.length;
   out += `<div class="looks" id="looks">${plan.fits.map(f => {
@@ -1751,6 +1948,7 @@ function viewToday() {
     return lookHtml({n: f.n, total, name: f.name, when: f.when, note: f.note, codes: f.items, acts});
   }).join("")}</div>`;
   if (total > 1) out += `<div class="dots" role="group" aria-label="Looks">${plan.fits.map((f, i) => `<button data-look="${i}" aria-label="Look ${i + 1}: ${esc(f.name)}" aria-current="${i === lookIdx}"></button>`).join("")}</div>`;
+  out += chalHtml();
   out += `<div class="more"><button class="btn ghost" data-act="suggest">Suggest more fits</button><button class="btn ghost" data-act="log-own">Wore something else? Build it</button></div>`;
   return out;
 }
@@ -1763,19 +1961,26 @@ function colourGroups(list) {
   return [...m.values()].sort((a, b) => b.n - a.n);
 }
 function viewCloset() {
-  const all = items(), hl = inHamperList();
-  const list = closetFilter === "all" ? all : closetFilter === "hamper" ? hl
+  const all = items(), hl = inHamperList(), fg = forgottenList();
+  if (closetFilter === "forgotten" && !fg.length) closetFilter = "all";
+  const fgBy = new Map(fg.map(x => [x.code, x]));
+  const list = closetFilter === "all" ? all : closetFilter === "hamper" ? hl : closetFilter === "forgotten" ? fg.map(x => x.item)
     : closetFilter.startsWith("#") ? all.filter(i => colourOf(i.colour).hex === closetFilter) : all.filter(i => i.slot === closetFilter);
   const groups = colourGroups(all.filter(i => !i.avoid)), byC = closetFilter.startsWith("#");
   const named = groups.slice(0, 3).map(g => g.name);
-  const chips = [["all", `All ${all.length}`], ...slotsShown(), ["hamper", `Hamper ${hl.length}`]];
+  const chips = [["all", `All ${all.length}`], ...slotsShown(), ["hamper", `Hamper ${hl.length}`], ...(fg.length ? [["forgotten", `Forgotten ${fg.length}`]] : [])];
+  // a small closet gets two big columns, and the space after the last piece asks for the next one
+  const few = closetFilter === "all" && all.length < 5;
+  const addTile = `<button class="tile add-tile" data-act="add-item"><span class="ph">${ICON.plus}</span><span class="nm">${all.length ? "Add another piece" : "Add your first piece"}</span><span class="cl">${all.length ? "Tops, bottoms, shoes" : "Lay it flat, shoot from above"}</span></button>`;
   return mast("Your", "Closet", {count: null}) +
     `<p class="sub" style="color:var(--muted);margin-top:14px">${plural(all.filter(i => !i.avoid).length, "piece")} in rotation, ${hl.length} in the hamper</p>
     ${!all.length ? "" : `<div class="cbar${byC ? " sel" : ""}" role="group" aria-label="Filter by colour">${groups.map(g => `<button data-filter="${g.hex}" aria-pressed="${closetFilter === g.hex}"
-      aria-label="${esc(g.name)}: ${g.n}" title="${esc(g.name)}: ${g.n}" style="flex:${g.n};background:${g.hex}${lum(g.hex) > .75 ? ";box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)" : ""}"></button>`).join("")}</div>
+      aria-label="${esc(g.name)}: ${g.n}" title="${esc(g.name)}: ${g.n}" style="flex:${g.n};background:${g.hex}"></button>`).join("")}</div>
     <div class="cbar-k"><span class="k">${byC ? `Showing ${esc(colourOf(list[0]?.colour).name)}` : `Mostly ${esc(named.slice(0, -1).join(", "))}${named.length > 1 ? " + " : ""}${esc(named[named.length - 1] || "")}`}</span><span class="k">${plural(groups.length, "colour")}</span></div>`}
+    ${smartsHtml()}
     <div class="filters" role="group" aria-label="Filter">${chips.map(([k, l]) => `<button class="chip" aria-pressed="${closetFilter === k}" data-filter="${k}">${esc(l)}</button>`).join("")}</div>
-    <div class="grid">${list.map(i => pieceHtml(i.code, {extra:`<button class="hit" data-act="item" data-code="${i.code}" aria-label="${esc(i.name)}"></button>`})).join("") || `<p class="mini-list" style="grid-column:1/-1">${all.length ? "Nothing here." : "Your closet is empty. Tap Add a piece to photograph your first one."}</p>`}</div>
+    ${closetFilter === "forgotten" ? `<p class="mini-list">Not worn in 30 days or more. Tap one, then Style it to see the fits it makes.</p>` : ""}
+    <div class="grid${few ? " few" : ""}">${list.map(i => pieceHtml(i.code, {note: closetFilter === "forgotten" && fgBy.has(i.code) ? forgotNote(fgBy.get(i.code)) : "", extra:`<button class="hit" data-act="item" data-code="${i.code}" aria-label="${esc(i.name)}"></button>`})).join("") || (few ? "" : `<p class="mini-list" style="grid-column:1/-1">Nothing here.</p>`)}${few ? addTile : ""}</div>
     <button class="fab" data-act="add-item" aria-label="Add a piece">${ICON.plus}</button>`;
 }
 
@@ -1837,8 +2042,9 @@ function viewWorn() {
   const top = Object.entries(counts).filter(([c]) => item(c)).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const since = new Date(Date.now() - 30 * 864e5).toLocaleDateString("en-CA");
   const recent = new Set(worn.filter(x => x.date >= since).flatMap(x => x.items));
-  const idle = items().filter(i => !i.avoid && !recent.has(i.code) && !["socks"].includes(i.slot));
-  const pickIdle = idle.length ? idle[Math.floor(Date.now() / 864e5) % idle.length] : null;
+  // forgotten pieces (insights.js): not worn in 30+ days, once the log goes back that far; new pieces don't count
+  const idle = window.RailInsights ? forgottenList().map(x => x.item) : items().filter(i => !i.avoid && !recent.has(i.code) && !["socks"].includes(i.slot));
+  const pickIdle = idle.length ? idle[Math.floor(Date.now() / 864e5) % Math.min(idle.length, 5)] : null;
   const monthName = base.toLocaleDateString("en-US", {month:"long"});
   const seen = new Set();
   let out = `<header class="mast"><div class="row"><div class="right"><span id="sync" class="sync"></span>${headBtns()}</div></div>
@@ -1849,8 +2055,8 @@ function viewWorn() {
   if (top.length) out += `<h2 class="sect">On repeat <span class="k">${inMonth.length ? "This month" : "All time"}</span></h2>
     <div class="repeat">${top.map(([c, n]) => `<div class="piece tile" style="--fc:${fcOf(c)}"><button class="hit" data-act="item" data-code="${c}" aria-label="${esc(item(c).name)}, worn ${n} times"></button>
       <div class="ph">${img(item(c).photo, "", rawCls(item(c).photo))}</div><div class="cl">${n}×</div></div>`).join("")}</div>`;
-  if (pickIdle) out += `<button class="nudge" data-act="build-with" data-code="${pickIdle.code}" style="--fc:${fcOf(pickIdle.code)}"><span class="ph">${img(pickIdle.photo, "", rawCls(pickIdle.photo))}</span>
-    <span><b>${esc(pickIdle.name)} hasn't been out in 30+ days</b><span>Build a fit around it?</span></span>${ICON.next}</button>`;
+  if (pickIdle) out += `<button class="nudge" data-act="style-it" data-code="${pickIdle.code}" style="--fc:${fcOf(pickIdle.code)}"><span class="ph">${img(pickIdle.photo, "", rawCls(pickIdle.photo))}</span>
+    <span><b>${esc(pickIdle.name)} hasn't been out in 30+ days</b><span>See the fits it makes</span></span>${ICON.next}</button>`;
   out += `<h2 class="sect">${esc(monthName)} fits</h2>`;
   if (!inMonth.length) out += `<div class="empty"><h3>Nothing logged</h3>${diaryOff ? "No fits this month." : "Tap “Wearing this” on a look and it shows up here."}</div>`;
   out += inMonth.map(x => {
@@ -1860,7 +2066,8 @@ function viewWorn() {
     ${x.worked ? `<p class="fb g">+ ${esc(x.worked)}</p>` : ""}${x.didnt ? `<p class="fb b">− ${esc(x.didnt)}</p>` : ""}
     ${(x.uncatalogued || []).length ? `<p class="mini-list">Also: ${x.uncatalogued.map(u => esc(u.name)).join(", ")}</p>` : ""}</div>`;
   }).join("");
-  if (idle.length > 1) out += `<h2 class="sect">Not worn in 30 days <span class="k">${idle.length}</span></h2><p class="mini-list">${idle.map(i => esc(i.name)).join(", ")}</p>`;
+  if (idle.length > 1) out += `<h2 class="sect">Not worn in 30 days <span class="k">${idle.length}</span></h2><p class="mini-list">${idle.map(i => esc(i.name)).join(", ")}</p>
+    ${window.RailInsights ? `<div class="actions"><button class="btn small ghost" data-act="show-forgotten">See them in Closet</button></div>` : ""}`;
   return out;
 }
 
@@ -2126,9 +2333,9 @@ async function socialAct(a, act) {
     a.disabled = true;
     try {
       await API.json("/friends/" + path, "POST", {handle: h});
-      toast(msg(who?.name || SO.view?.profile?.name || "@" + h));
+      const said = msg(who?.name || SO.view?.profile?.name || "@" + h);
       if (act === "so-remove") { tab = "me"; SO.view = null; }
-      SO.lists = await API.json("/friends"); render();
+      SO.lists = await API.json("/friends").catch(() => SO.lists); render(); toast(said);   // the toast lands with the updated list
     } catch (err) { a.disabled = false; toast(err.message); }
   }
 }
@@ -2258,7 +2465,8 @@ function resetLocal() {   // a different person (or storage) on this phone: drop
   Object.assign(S, {wardrobe:null, log:null, laundry:null, shas:{}, synced:null}); saveState();
   queue = []; saveQueue(); imgCache.clear();
   Object.assign(SO, {me: null, link: "", mine: [], lists: null, view: null, viewing: "", err: ""}); ls("rail.pub", null);
-  try { caches.delete("rail-private"); } catch {}
+  try { caches.delete("rail-private"); caches.delete(OUTBOX); caches.delete(BATCH_CACHE); } catch {}
+  try { localStorage.removeItem("rail.batch"); } catch {}
 }
 let gsiLoading = null;
 function mountGsi() {
@@ -2325,7 +2533,7 @@ function wearNote(c, logged) {
   const left = lim - wearsSinceWash(c) - (logged ? 0 : 1);
   return {t: `${it.colour}, ${left <= 0 ? "hamper after this" : `${left} more wear${left === 1 ? "" : "s"} before a wash`}`, warn: left <= 0};
 }
-function wearSheet({date, name, when, items: codes, n, weather, kind, style, suggested, passed}) {
+function wearSheet({date, name, when, items: codes, n, weather, kind, style, suggested, passed, challenge}) {
   const existing = wornOn(date).find(w => n ? w.from_plan === `${date}#${n}` : w.name === name);
   const st = {items:[...(existing?.items || codes)], name: existing?.name || name, photo:null, photoUrl: existing?.photo ? photoSrc(existing.photo) : ""};
   const paint = sh => {
@@ -2384,11 +2592,12 @@ function wearSheet({date, name, when, items: codes, n, weather, kind, style, sug
         const sug = suggested || existing?.suggested, pas = passed || existing?.passed;
         if (sug) rec.suggested = sug;
         if (pas && pas.length) rec.passed = pas;
+        const chal = challenge || existing?.challenge; if (chal) rec.challenge = chal;   // worn for today's challenge
         const payload = {rec};
         if (st.photo) {
           const slug = rec.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "fit";
           rec.photo = `photos/worn/${date}_${slug}-${Math.random().toString(36).slice(2, 6)}.jpg`;
-          payload.upload = {path: rec.photo, b64: await blobToB64(st.photo)};
+          payload.upload = await stashUpload(rec.photo, st.photo);
           imgCache.set(rec.photo, st.photoUrl);
         }
         if (existing && existing.name !== rec.name) run("unwear", {date, name: existing.name});
@@ -2470,9 +2679,11 @@ async function loadWx() {   // today's sheet first, then a free forecast (Open-M
     return wxCache;
   } catch { return null; }
 }
-function suggestSheet() {
+// opt (all optional): must = a piece code every fit is built around (Style it, forgotten pieces); filter = a test each fit
+// must pass (today's challenge); title / lead = the sheet's words; challenge = id saved on the worn fit; style = start style.
+function suggestSheet(opt = {}) {
   if (!window.RailEngine) return toast("The fit engine didn't load. Reload the app.");
-  const st = {kind: new Date().getHours() < 17 ? "class" : "lounge", style: dayStyle(), salt: 0, wx: null, src: "", preset: null, rain: null, fits: [], shown: []};
+  const st = {kind: new Date().getHours() < 17 ? "class" : "lounge", style: opt.style && myStyles().includes(opt.style) ? opt.style : dayStyle(), salt: 0, wx: null, src: "", preset: null, rain: null, fits: [], shown: []};
   // a work style has no lounge fits, and its daytime chip reads "Work"
   const occs = () => { const work = st.style === "bizcas" || st.style === "business";
     return myOccasions().filter(o => !(work && o[0] === "lounge")).map(o => work && o[0] === "class" ? [o[0], "Work", o[2]] : o); };
@@ -2488,8 +2699,10 @@ function suggestSheet() {
       const w = weather(); st.problems = [];
       if (!w) return st.fits = [];
       const occ = OCCASIONS.find(o => o[0] === st.kind) || OCCASIONS[0];
-      const r = RailEngine.suggest({wardrobe: S.wardrobe, log: S.log || {worn: [], planned: []}, laundry: S.laundry || DEFAULTS["laundry.json"]()},
-        {today: todayStr(), weather: w, occasion: {kind: st.kind, phase: occ[2]}, n: 3, salt: st.salt, exclude: st.shown, rules: engineRules(), weights: learnedWeights() || undefined, style: st.style});
+      const lau = S.laundry || DEFAULTS["laundry.json"]();   // "after the wash": the whole hamper counts as clean
+      const r = RailEngine.suggest({wardrobe: S.wardrobe, log: S.log || {worn: [], planned: []}, laundry: opt.afterWash ? {...lau, last_full: "9999", dirtied: {}} : lau},
+        {today: todayStr(), weather: w, occasion: {kind: st.kind, phase: occ[2]}, n: opt.filter ? 24 : 3, salt: st.salt, exclude: st.shown, rules: engineRules(), weights: learnedWeights() || undefined, style: st.style, must: opt.must});
+      if (opt.filter) r.fits = r.fits.filter(f => opt.filter(f.items)).slice(0, 3);
       const miss = missingSlots();
       // nothing in range for a slot: the engine used the dressiest pieces there are, so name the gap
       const short = (r.gaps || []).map(g => ({top: "tops", bottom: "pants", shoes: "shoes"}[g])).filter(Boolean);
@@ -2504,7 +2717,7 @@ function suggestSheet() {
     const paint = () => {
       const w = weather(), chip = (a, k, l, on) => `<button class="chip" aria-pressed="${on}" data-s="${a}" data-k="${k}">${l}</button>`;
       const line = w ? `${Math.round(w.lo)}–${Math.round(w.hi)}°F${w.rain >= 50 ? ", rain" : ""}${w.snow ? ", snow" : ""}${st.preset ? "" : `, ${st.src}`}` : "Checking the forecast…";
-      sh.innerHTML = `<div class="grab"></div><h2>Suggest fits</h2><p class="lead">${esc(line)}. Built from your closet, your hamper and what you've worn lately.</p>
+      sh.innerHTML = `<div class="grab"></div><h2>${esc(opt.title || "Suggest fits")}</h2><p class="lead">${opt.lead ? esc(opt.lead) + " " : ""}${esc(line)}.${opt.lead ? "" : " Built from your closet, your hamper and what you've worn lately."}</p>
         ${myStyles().length > 1 ? `<div class="filters" role="group" aria-label="Style">${myStyles().map(k => chip("style", k, styleLabel(k), st.style === k)).join("")}</div>` : ""}
         <div class="filters" role="group" aria-label="Occasion">${occs().map(([k, l]) => chip("kind", k, l, st.kind === k)).join("")}</div>
         <div class="filters" role="group" aria-label="Weather">${Object.keys(WX_PRESETS).map(k => chip("wx", k, k[0].toUpperCase() + k.slice(1), st.preset === k)).join("")}${chip("rain", "", "Rain", !!(w && w.rain >= 50))}</div>
@@ -2512,9 +2725,9 @@ function suggestSheet() {
           note: (f.why.length ? f.why.map((x, j) => j ? x : x[0].toUpperCase() + x.slice(1)).join(". ") + "." : "") + (f.capOptional ? " Cap optional." : ""),
           acts: `<button class="btn primary big" data-s="wear" data-i="${i}">${ICON.check} Wearing this</button><button class="btn round" data-s="share" data-i="${i}" aria-label="Share this fit" title="Share this fit">${ICON.share}</button>`})).join("")}
         ${st.gap ? `<p class="lead">${esc(st.gap)}</p>` : ""}
-        ${st.repeat ? `<p class="lead">That's every fit your closet can make for this right now. Add a few more pieces for more variety.</p>` : ""}
+        ${st.repeat ? `<p class="lead">${opt.must ? `That's every fit the ${esc(String(item(opt.must)?.name || "piece").toLowerCase())} makes for this right now. Try another occasion or weather.` : "That's every fit your closet can make for this right now. Add a few more pieces for more variety."}</p>` : ""}
         ${st.cold ? `<p class="lead">It's cold out and there's no clean jacket or coat in your closet yet. Add one so fits can layer up.</p>` : ""}
-        ${st.problems.length ? `<p class="lead">${esc(st.problems.join(". "))}.${missingSlots().length ? "" : " Do laundry or unhide something."}</p>` : w && !st.fits.length ? `<p class="lead">Nothing fits those rules right now.</p>` : ""}
+        ${st.problems.length ? `<p class="lead">${esc(st.problems.join(". "))}.${missingSlots().length ? "" : " Do laundry or unhide something."}</p>` : w && !st.fits.length ? `<p class="lead">${opt.filter ? "Nothing in your clean pieces meets this one for that occasion and weather. Try another." : "Nothing fits those rules right now."}</p>` : ""}
         <div class="sheet-actions"><button class="btn ghost" data-s="close">Close</button><button class="btn" data-s="again" ${st.fits.length && !st.repeat ? "" : "disabled"}>Show others</button></div>`;
     };
     const redo = () => { const y = sh.scrollTop; compute(); paint(); sh.scrollTop = y; };
@@ -2534,10 +2747,217 @@ function suggestSheet() {
         const f = st.fits[+b.dataset.i], occ = occs().find(o => o[0] === st.kind) || OCCASIONS.find(o => o[0] === st.kind);
         // the other fits on screen and the batches passed over teach the engine what you chose; `suggested` shows any swaps you make
         const passed = st.fits.filter(g => g !== f).map(g => g.items).concat(st.shown).slice(0, 8);
-        sh.onclick = null; return wearSheet({date: todayStr(), name: f.name, when: occ[1], items: bySlot(f.items), weather: weather(), kind: st.kind, style: st.style, suggested: f.items, passed});
+        sh.onclick = null; return wearSheet({date: todayStr(), name: f.name, when: occ[1], items: bySlot(f.items), weather: weather(), kind: st.kind, style: st.style, suggested: f.items, passed, challenge: opt.challenge});
       }
     };
   });
+}
+
+/* ---------------- closet insights (insights.js): next best buy, forgotten pieces, style a piece, trip packing,
+   cost per wear and today's challenge. All worked out on the phone from the closet and the fit engine; free. ---------------- */
+const railData = () => ({wardrobe: S.wardrobe, log: S.log || {worn: [], planned: []}, laundry: S.laundry || DEFAULTS["laundry.json"]()});
+const money = n => "$" + (Number.isInteger(n) || n >= 100 ? Math.round(n).toLocaleString("en-US") : n.toFixed(2));
+const perWear = n => "$" + (n >= 10 ? Math.round(n).toLocaleString("en-US") : n.toFixed(2));
+const lc = s => String(s || "").toLowerCase();
+const listWords = a => a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+const insightsOk = () => !!(window.RailInsights && window.RailEngine && S.wardrobe);
+// A piece's fits are built in today's style if it belongs there, else the first of this person's styles it fits.
+const styleFor = it => { const ok = k => RailInsights.inStyle(it, k); return ok(dayStyle()) ? dayStyle() : myStyles().find(ok) || dayStyle(); };
+const wornSig = () => { const w = S.log?.worn || []; return w.length + ":" + (w[0]?.logged_at || w[0]?.date || ""); };
+
+// Not worn in 30+ days (only once the log goes back 30 days, so a new closet is never "forgotten"). Cached per day.
+let forgotCache = {k: "", v: []};
+function forgottenList() {
+  if (!insightsOk()) return [];
+  const k = todayStr() + "|" + wornSig() + "|" + items().map(i => i.code + (i.avoid ? "h" : "")).join();
+  if (forgotCache.k !== k) { try { forgotCache = {k, v: RailInsights.forgotten(railData(), {today: todayStr()})}; } catch { forgotCache = {k, v: []}; } }
+  return forgotCache.v;
+}
+const forgotNote = x => x.days == null ? "Not worn yet" : `${x.days} days`;
+
+// Style it: every good fit a piece makes, built around it by the fit engine (Suggest fits with the piece fixed in).
+function styleIt(code) {
+  const it = item(code); if (!it || !window.RailEngine) return;
+  const style = styleFor(it);
+  let line = "";
+  try {
+    const pf = RailInsights.pieceFits(railData(), code, {style, weights: learnedWeights() || undefined});
+    if (pf && pf.good != null) line = pf.good
+      ? `It makes ${plural(pf.good, "good fit")} with your closet${pf.partners.length ? `, best with your ${listWords(pf.partners.slice(0, 2).map(c => lc(item(c)?.name)))}` : ""}.`
+      : "It doesn't make a strong fit with your closet yet, so these are the closest.";
+  } catch {}
+  const away = isDirty(code) ? " It's in the hamper now, so these are for after the wash." : "";
+  suggestSheet({must: code, style, title: "Style it", lead: `Built around the ${lc(it.name)}. ${line}${away}`, afterWash: !!away});
+}
+
+// Next best buy: the piece (from a list of plain, findable basics) that would add the most new good fits.
+function nextBuySheet() {
+  openSheet(`<h2>Next best buy</h2><p class="lead">Working it out from your closet…</p>`, sh => {
+    setTimeout(() => {
+      if (sh.hidden || sh.querySelector("h2")?.textContent !== "Next best buy") return;
+      const w = learnedWeights() || undefined, st = myStyles();
+      let r = null, now = [];
+      try {
+        r = RailInsights.nextBuy(railData(), {styles: st, rules: myRules(), weights: w, n: 5});
+        now = st.map(k => [k, RailInsights.looks(railData(), {style: k, weights: w}).good]);
+      } catch (e) { reportError("nextBuy: " + (e && e.message)); }
+      const count = slot => items().filter(i => i.slot === slot && !i.avoid).length;
+      const nowLine = !now.length ? "" : now.length === 1 ? `Right now your closet makes ${plural(now[0][1], "good fit")}.`
+        : `Right now your closet makes ${listWords(now.map(([k, n]) => `${n} ${lc(styleLabel(k))}`))} fits.`;
+      const picks = r ? r.picks : [], ess = r ? r.essentials : [];
+      // what it goes with: the best partner from each other kind of piece, no name twice (two colourways of one shoe)
+      const goes = p => { const out = [], slots = new Set(), names = new Set();
+        for (const pass of [0, 1]) for (const c of p.partners) { const it = item(c); if (!it || out.length >= 3) continue;
+          const nm = lc(it.name); if (names.has(nm) || (pass === 0 && slots.has(it.slot))) continue; out.push(nm); names.add(nm); slots.add(it.slot); }
+        return out; };
+      const why = p => [
+        p.partners.length ? `Goes with your ${listWords(goes(p))}.` : "",
+        p.revives.length ? `Gives your ${listWords(p.revives.slice(0, 2).map(c => lc(item(c)?.name)))} ${p.revives.length === 1 ? "its" : "their"} first good fit.` : "",
+        st.length > 1 ? `For ${listWords(p.styles.map(k => lc(styleLabel(k))))}.` : "",
+      ].filter(Boolean).join(" ");
+      sh.innerHTML = `<div class="grab"></div><h2>Next best buy</h2>
+        <p class="lead">The one piece that would add the most new fits to what you own. You have ${plural(count("top"), "top")}, ${count("bottom")} pair${count("bottom") === 1 ? "" : "s"} of pants and ${count("shoes")} of shoes. ${nowLine}</p>
+        ${ess.length ? `<p class="rl ins-h">First, the basics</p><ul class="ess">${ess.map(e => `<li>${esc(e.text)}</li>`).join("")}</ul>` : ""}
+        ${picks.length ? `<div class="buys">${picks.map((p, i) => `<div class="buy${i ? "" : " best"}"><span class="sw" style="background:${colourOf(p.colour).hex}" aria-hidden="true"></span>
+          <div class="t">${i ? "" : `<span class="k">Best pick</span>`}<b>${esc(p.name)}</b><span>${esc(why(p))}</span></div>
+          <span class="n" aria-label="adds ${p.adds} fits">+${p.adds}<i>fits</i></span></div>`).join("")}</div>`
+          : `<p class="lead">${ess.length ? "Start with those." : "Your closet already covers the usual basics. None of them would add many new fits."}</p>`}
+        <p class="fine">A fit counts when it clears the same bar Suggest fits uses for colour, contrast and dressiness${st.length > 1 ? " in that style" : ""}. The weather doesn't count here, so the numbers hold all year. Buy one, add it, and the list moves on.</p>
+        <div class="sheet-actions"><button class="btn ghost" data-x="close">Close</button></div>`;
+      sh.onclick = e => { if (e.target.closest("[data-x=close]")) closeSheet(); };
+    }, 40);
+  });
+}
+
+// Pack a trip: days and weather in; the fewest pieces that make the most fits, and a fit for each day, out.
+const TRIP_WX = [["cold", "Cold"], ["cool", "Cool"], ["mild", "Mild"], ["warm", "Warm"], ["hot", "Hot"]];
+function tripSheet() {
+  const saved = ls("rail.trip") || {};
+  const st = {days: Math.min(14, Math.max(1, +saved.days || 4)), wx: TRIP_WX.some(w => w[0] === saved.wx) ? saved.wx : "mild", rain: !!saved.rain,
+    style: myStyles().includes(saved.style) ? saved.style : dayStyle(), res: null};
+  openSheet("", sh => {
+    const compute = () => {
+      try {
+        st.res = RailInsights.pack(railData(), {days: st.days, weather: Object.assign({}, RailInsights.WEATHER_PRESETS[st.wx], {rain: st.rain ? 80 : 0}),
+          style: st.style, rules: engineRules(), weights: learnedWeights() || undefined, isDirty});
+      } catch (e) { st.res = null; reportError("pack: " + (e && e.message)); }
+      ls("rail.trip", {days: st.days, wx: st.wx, rain: st.rain, style: st.style});
+    };
+    const row = (c, note) => { const it = item(c); return it ? `<div class="prow"><span class="th" style="--fc:${fcOf(c)}">${img(it.photo, "", rawCls(it.photo))}</span>
+      <div class="t"><b>${esc(it.name)}</b><span${note && /hamper/.test(note) ? ` class="warn"` : ""}>${esc(note || it.colour)}</span></div></div>` : ""; };
+    const paint = () => {
+      const r = st.res, chip = (a, k, l, on) => `<button class="chip" aria-pressed="${on}" data-t="${a}" data-k="${k}">${l}</button>`;
+      const T = RailInsights.WEATHER_PRESETS[st.wx];
+      let body = "";
+      if (!r) body = `<p class="lead">Couldn't work out a packing list. Try again.</p>`;
+      else if (r.missing && r.missing.length) body = `<p class="lead">Add ${listWords(r.missing.map(s => ({top: "a top", bottom: "some pants", shoes: "shoes"})[s]))} to your closet first.</p>`;
+      else {
+        const dirty = new Set(r.dirty), n = r.pieces.length + (r.socks ? 1 : 0);
+        const note = c => dirty.has(c) ? "In the hamper, wash it before you go" : c === r.coat ? "For getting there and back" : "";
+        const short = (r.short || []).map(s => ({top: "tops", bottom: "pants", shoes: "shoes"})[s]);
+        body = `<div class="trip-sum"><div><b>${n}</b><span>piece${n === 1 ? "" : "s"}</span></div><div><b>${r.fits}</b><span>fit${r.fits === 1 ? "" : "s"}</span></div><div><b>${r.days}</b><span>day${r.days === 1 ? "" : "s"}</span></div></div>
+          ${short.length ? `<p class="lead">Your closet is short on ${lc(styleLabel(st.style))} ${listWords(short)}, so this packs the dressiest you have.</p>` : ""}
+          ${r.fits < r.days ? `<p class="lead">${r.fits ? `These make ${plural(r.fits, "good fit")} for that weather, so some days repeat.` : "Nothing in your closet is a great match for that weather, so these are the closest."} Next best buy in Closet shows what would add more.</p>` : ""}
+          ${r.dirty.length ? `<p class="lead warn">${listWords(r.dirty.map(c => item(c)?.name).filter(Boolean))} ${r.dirty.length === 1 ? "is" : "are"} in the hamper. Wash before you go.</p>` : ""}
+          <p class="rl ins-h">Pack</p><div class="rows">${bySlot(r.pieces).map(c => row(c, note(c))).join("")}
+          ${r.socks ? row(r.socks.code, `${r.socks.pairs} pair${r.socks.pairs === 1 ? "" : "s"}${dirty.has(r.socks.code) ? ", wash first" : ""}`) : ""}</div>
+          <p class="rl ins-h">Day by day</p>${r.plan.map(p => `<div class="entry"><div class="top"><h3>Day ${p.day}</h3><span class="k d">${esc(p.name)}</span></div>
+            <div class="strip">${bySlot(p.items).map(c => item(c) ? `<span class="sw" style="--fc:${fcOf(c)}">${img(item(c).photo, item(c).name, rawCls(item(c).photo))}</span>` : "").join("")}</div></div>`).join("")}`;
+      }
+      sh.innerHTML = `<div class="grab"></div><h2>Pack a trip</h2><p class="lead">How long, and what weather. It packs the fewest pieces that make the most fits, and plans each day.</p>
+        <div class="stepper"><span class="lead" style="margin:0">Days</span><button class="btn small ghost" data-t="days-" aria-label="One day fewer" ${st.days <= 1 ? "disabled" : ""}>−</button><b>${st.days}</b><button class="btn small ghost" data-t="days+" aria-label="One more day" ${st.days >= 14 ? "disabled" : ""}>+</button></div>
+        <div class="filters" role="group" aria-label="Weather">${TRIP_WX.map(([k, l]) => chip("wx", k, l, st.wx === k)).join("")}${chip("rain", "", "Rain", st.rain)}</div>
+        <p class="fine">${T.lo}–${T.hi}°F${st.rain ? ", rain" : ""}</p>
+        ${myStyles().length > 1 ? `<div class="filters" role="group" aria-label="Style">${myStyles().map(k => chip("style", k, styleLabel(k), st.style === k)).join("")}</div>` : ""}
+        ${body}
+        <div class="sheet-actions"><button class="btn ghost" data-t="close">Close</button>${r && r.pieces.length ? `<button class="btn" data-t="copy">Copy list</button>` : ""}</div>`;
+    };
+    const redo = () => { const y = sh.scrollTop; compute(); paint(); sh.scrollTop = y; };
+    paint(); setTimeout(redo, 30);
+    sh.onclick = async e => {
+      const b = e.target.closest("[data-t]"); if (!b) return;
+      const a = b.dataset.t;
+      if (a === "close") return closeSheet();
+      if (a === "days-" || a === "days+") { st.days = Math.min(14, Math.max(1, st.days + (a === "days+" ? 1 : -1))); return redo(); }
+      if (a === "wx") { st.wx = b.dataset.k; return redo(); }
+      if (a === "rain") { st.rain = !st.rain; return redo(); }
+      if (a === "style") { st.style = b.dataset.k; return redo(); }
+      if (a === "copy") {
+        const r = st.res, name = c => item(c)?.name || "";
+        const text = [`Packing for ${plural(r.days, "day")} (${lc(TRIP_WX.find(w => w[0] === st.wx)[1])}${st.rain ? ", rain" : ""})`, "",
+          ...bySlot(r.pieces).map(c => "- " + name(c)), ...(r.socks ? [`- ${name(r.socks.code)} x${r.socks.pairs}`] : []), "",
+          ...r.plan.map(p => `Day ${p.day}: ${bySlot(p.items).map(name).join(", ")}`)].join("\n");
+        try { await navigator.clipboard.writeText(text); toast("List copied"); } catch { toast("Couldn't copy on this phone"); }
+      }
+    };
+  });
+}
+
+// Cost per wear: what each priced piece has cost per wear so far.
+function cpwSheet() {
+  const rows = insightsOk() ? RailInsights.costPerWear(railData()).filter(x => item(x.code)) : [];
+  const total = rows.reduce((a, x) => a + x.price, 0), worn = rows.reduce((a, x) => a + x.wears, 0);
+  const unpriced = items().filter(i => !(+i.price > 0)).length;
+  openSheet(`<h2>Cost per wear</h2>
+    <p class="lead">${rows.length ? `What you paid, divided by the times you've logged it. ${plural(rows.length, "piece")} with a price add up to ${money(total)}${worn ? `, about ${perWear(total / worn)} a wear overall` : ""}.`
+      : "Add what you paid on any piece (tap it in Closet, it's optional) and this shows what each one costs per wear. The more you wear it, the lower it goes."}</p>
+    ${rows.length ? `<div class="rows">${rows.map(x => { const it = item(x.code); return `<button class="prow" data-x="item" data-code="${esc(x.code)}"><span class="th" style="--fc:${fcOf(x.code)}">${img(it.photo, "", rawCls(it.photo))}</span>
+      <div class="t"><b>${esc(it.name)}</b><span>${x.cpw != null ? `${perWear(x.cpw)} a wear, ${plural(x.wears, "wear")}` : "Not worn yet"}, paid ${money(x.price)}</span></div></button>`; }).join("")}</div>` : ""}
+    ${rows.length && unpriced ? `<p class="fine">${plural(unpriced, "piece")} without a price.</p>` : ""}
+    <div class="sheet-actions"><button class="btn ghost" data-x="close">Close</button></div>`, sh => {
+    sh.onclick = e => { const b = e.target.closest("[data-x]"); if (!b) return; if (b.dataset.x === "close") return closeSheet(); if (b.dataset.x === "item") return itemSheet(b.dataset.code); };
+  });
+}
+// The price line in a piece's sheet.
+function priceLine(it) {
+  const p = +it.price; if (!(p > 0)) return "Optional. Add it to see what this costs per wear.";
+  const n = (S.log?.worn || []).filter(x => x.items.includes(it.code)).length;
+  return n ? `${perWear(p / n)} a wear so far, over ${plural(n, "wear")}.` : "Not worn yet. Each wear brings the cost per wear down.";
+}
+function parsePrice(v) {
+  const s = String(v || "").replace(/[$,\s]/g, ""); if (!s) return null;
+  const n = Number(s); return isFinite(n) && n >= 0 && n <= 100000 ? Math.round(n * 100) / 100 : NaN;
+}
+
+// The Closet's insight row.
+function smartsHtml() {
+  if (!insightsOk() || items().length < 3) return "";
+  return `<div class="smarts" role="group" aria-label="Closet tools"><button class="btn small ghost" data-act="next-buy">Next best buy</button>
+    <button class="btn small ghost" data-act="trip">Pack a trip</button><button class="btn small ghost" data-act="cpw">Cost per wear</button></div>`;
+}
+
+// Today's challenge: one small prompt a day that the closet can actually meet, with fits that meet it.
+let chal = {key: "", v: undefined};
+const chalSkip = () => { const c = ls("rail.chal"); return c && c.date === todayStr() ? c.skip || [] : []; };
+const chalKey = () => [todayStr(), dayStyle(), chalSkip().join(), items().length, wornSig(), S.laundry?.last_full || "", Object.keys(S.laundry?.washed || {}).length].join("|");
+function chalHtml() {
+  if (!insightsOk() || items().length < 4 || inSetup()) return "";
+  const k = chalKey();
+  if (chal.key !== k) { chal = {key: k, v: undefined}; setTimeout(computeChal, 80); }
+  return `<section class="chal" id="chal" aria-label="Today's challenge"${chal.v ? "" : " hidden"}>${chalInner()}</section>`;
+}
+async function computeChal() {
+  const k = chal.key;
+  let w = null; try { w = (await loadWx())?.wx || null; } catch {}
+  if (chal.key !== k) return;
+  let v = null;
+  try { v = RailInsights.challenge(railData(), {today: todayStr(), weather: w || WX_PRESETS.cool, style: dayStyle(), rules: engineRules(), weights: learnedWeights() || undefined, skip: chalSkip(), isDirty}); }
+  catch (e) { reportError("challenge: " + (e && e.message)); }
+  if (chal.key !== k) return;
+  chal.v = v;
+  const el = $("#chal"); if (el) { el.innerHTML = chalInner(); el.hidden = !v; }
+}
+function chalInner() {
+  const c = chal.v; if (!c) return "";
+  return `<p class="k">Today's challenge</p><h3>${esc(c.text)}</h3>
+    ${c.done ? `<p class="worn-badge">${ICON.check} Done today. Nice.</p>` : `<p>${esc(c.sub)}</p>
+    <div class="actions"><button class="btn small primary" data-act="chal-show">Show me</button><button class="btn small ghost" data-act="chal-skip">Another one</button></div>`}`;
+}
+function chalShow() {
+  const c = chal.v; if (!c) return;
+  const it = c.must && item(c.must);
+  suggestSheet({title: c.text, lead: c.sub, must: c.must || undefined, style: it ? styleFor(it) : undefined, challenge: c.id,
+    filter: c.must ? null : codes => RailInsights.meets(railData(), c.id, codes, {usual: c.usual})});
 }
 
 function pickItem(sh, slot, current, done) {
@@ -2579,6 +2999,9 @@ function itemSheet(code) {
       : manualDirty(code) ? `<p class="lead">In the hamper (you put it there).</p>`
         : lim ? `<p class="lead">${isDirty(code) ? `In the hamper after ${w} wear${w === 1 ? "" : "s"}.` : `${w} of ${lim} wears before the hamper.`}</p>` : ""}</div></div>
     ${dressy() || it.formality ? levelHtml(it) : ""}
+    ${["top", "bottom", "shoes", "layer"].includes(it.slot) && window.RailInsights ? `<div class="actions"><button class="btn primary" data-i="style">Style it</button><span class="fine" style="margin:0">See every good fit it makes</span></div>` : ""}
+    <div class="price"><label class="f">What you paid<input id="i-price" inputmode="decimal" autocomplete="off" placeholder="Optional, like 40" value="${+it.price > 0 ? esc(String(it.price)) : ""}"></label>
+      <p class="fine" id="i-cpw">${esc(priceLine(it))}</p></div>
     <div class="sheet-actions">${pool ? (used ? `<button class="btn" data-i="wash">Washed all pairs</button>` : "") : isDirty(code) || (lim && w) ? `<button class="btn" data-i="wash">Mark washed</button>` : ""}
       ${!pool && !isDirty(code) ? `<button class="btn" data-i="hamper">Put in hamper</button>` : ""}
       ${!pool && it.slot === "socks" ? `<button class="btn ghost" data-i="pool">I own several of these</button>` : ""}
@@ -2598,6 +3021,7 @@ function itemSheet(code) {
         }
         if (b.dataset.i === "recut") return recutItem(code, b);
         if (b.dataset.i === "pin") { const on = S.wardrobe?.fav === code; run("pinFav", {code: on ? null : code}); toast(on ? "Unpinned" : "Pinned to your profile. Friends see it there."); return closeSheet(); }
+        if (b.dataset.i === "style") return styleIt(code);
         if (b.dataset.i === "lvl") {
           const v = +b.dataset.v, g = levelGuess(it);
           run("setItem", {code, patch: {formality: v === g ? null : v}}); toast(`Dressiness ${v}, ${LEVELS[v - 1].toLowerCase()}`); return itemSheet(code);
@@ -2605,6 +3029,16 @@ function itemSheet(code) {
         if (b.dataset.i === "uncut") { run("setItem", {code, patch: {photo: it.photo_full, photo_cut: it.photo}}); toast("Showing the original photo"); return itemSheet(code); }
         if (b.dataset.i === "avoid") { run("setItem", {code, patch:{avoid: !it.avoid}}); toast(it.avoid ? "Hidden from fits" : "Back in rotation"); }
         closeSheet();
+      };
+      // the price saves when the field is left (or Done is tapped on the phone keyboard)
+      sh.onchange = e => {
+        if (e.target.id !== "i-price") return;
+        const v = parsePrice(e.target.value);
+        if (Number.isNaN(v)) { toast("Type a price like 40 or 39.99"); return; }
+        if ((+it.price > 0 ? +it.price : null) === v) return;
+        run("setItem", {code, patch: {price: v}});
+        const line = $("#i-cpw", sh); if (line) line.textContent = priceLine(item(code));
+        toast(v == null ? "Price cleared" : "Price saved");
       };
     });
 }
@@ -2644,26 +3078,32 @@ const camOverlay = type => `<svg viewBox="0 0 300 400" preserveAspectRatio="none
   <text class="plab" text-anchor="middle" x="${(RailPhoto.FRAME.paper.x + RailPhoto.FRAME.paper.w / 2) * 300}" y="${(RailPhoto.FRAME.paper.y + RailPhoto.FRAME.paper.h / 2) * 400 + 4}">PAPER</text></svg>`;
 const CAM_HINT = "Lay it flat and fill the outline. Slide something plain white under the box (printer paper, a receipt, a napkin) so the colours come out true.";
 
-function openCamera(type, file) {
+/* `batch` ("Add a bunch"): {onShot(shot), count()}. The camera stays open: each shot is colour-fixed, cropped and handed
+   to onShot right away, and the next piece can go down. With the live guide, it shoots on its own once the outline
+   has been green and steady for a moment (auto-shutter, on by default, remembered per phone). */
+function openCamera(type, file, batch) {
   return new Promise(done => {
     const el = document.createElement("div");
-    el.className = "cam"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Photograph a piece");
-    const st = {type, stream: null, orig: null, fixed: null, how: "", why: "", fromCam: false, busy: false, crop: null};
+    el.className = "cam" + (batch ? " batch" : ""); el.setAttribute("role", "dialog"); el.setAttribute("aria-label", batch ? "Photograph your pieces" : "Photograph a piece");
+    const st = {type: batch ? "auto" : type, stream: null, orig: null, fixed: null, how: "", why: "", fromCam: false, busy: false, crop: null};
+    const A = {};   // auto-shutter state (live.js autoShutter)
+    const autoOn = () => batch && ls("rail.autoshoot") !== false;
     // live guide state: mode "static" (fixed outline), "loading" (model downloading), "live" (outlines what it sees)
     const L = {mode: "static", pc: null, prev: null, paper: null, busy: false, timer: 0, slow: 0, ready: false, path: "", pcOf: null};
     const GW = 90, GH = 120;   // the small grid the guide works on (3:4)
-    const typeChips = () => typeEntries().map(([k, l]) => `<button type="button" data-ct="${k}" aria-pressed="${k === st.type}">${esc(l)}</button>`).join("");
+    const typeChips = () => (batch ? [["auto", "Any piece"], ...typeEntries()] : typeEntries()).map(([k, l]) => `<button type="button" data-ct="${k}" aria-pressed="${k === st.type}">${esc(l)}</button>`).join("");
     el.innerHTML = `<div class="cam-top"><button class="cam-x" data-c="close" aria-label="Close camera"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="cam-types">${typeChips()}</div></div>
-      <div class="cam-stage"><video playsinline muted autoplay></video><canvas hidden></canvas><div class="ov">${camOverlay(st.type)}</div><div class="cam-badge" hidden></div></div>
+      <div class="cam-stage"><video playsinline muted autoplay></video><canvas hidden></canvas><div class="ov">${camOverlay(st.type)}</div><div class="cam-badge" hidden></div>${batch ? `<div class="cam-flash"></div><button class="cam-auto" data-c="auto" hidden></button>` : ""}</div>
       <p class="cam-hint">${CAM_HINT}</p>
       <div class="cam-bot"></div>
-      <input type="file" accept="image/*" class="sr" data-c="lib-in">`;
+      <input type="file" accept="image/*" class="sr" data-c="lib-in"${batch ? " multiple" : ""}>`;
     document.body.appendChild(el); document.documentElement.style.overflow = "hidden";
     const $c = q => el.querySelector(q), video = $c("video"), canvas = $c("canvas"), stage = $c(".cam-stage"), badge = $c(".cam-badge"), hint = $c(".cam-hint"), bot = $c(".cam-bot");
     const live = () => {
       stage.classList.remove("review"); canvas.hidden = true; video.hidden = !st.stream; badge.hidden = true; hint.textContent = st.stream ? CAM_HINT : st.camDenied ? "Camera access is off for this site. Allow it in your browser's settings, or choose a photo from your library." : "No camera here. Choose a photo from your library instead.";
       $c(".ov").hidden = false;
-      bot.innerHTML = `<button class="side" data-c="lib">Photos</button><button class="cam-shut" data-c="shoot" aria-label="Take photo"${st.stream ? "" : " disabled"}></button><span></span>`;
+      bot.innerHTML = `<button class="side" data-c="lib">Photos</button><button class="cam-shut" data-c="shoot" aria-label="Take photo"${st.stream ? "" : " disabled"}></button>${batch ? `<button class="side r cam-done" data-c="done"></button>` : "<span></span>"}`;
+      if (batch) { doneBtn(); if (!st.stream) hint.textContent += " You can pick several at once."; }
       L.pc = L.prev = L.paper = null; L.ready = false;
       if (st.stream) guideStart();
     };
@@ -2700,8 +3140,48 @@ function openCamera(type, file) {
       badge.hidden = false; badge.className = "cam-badge " + (v.ready ? "ok" : "warn");
       badge.textContent = v.ready ? "Ready" : !L.pc ? "Looking for the piece" : L.paper ? "Piece and paper found" : "Piece found, no paper yet";
       const sh = $c(".cam-shut"); if (sh) sh.classList.toggle("ready", v.ready);
+      if (!batch) return;
+      autoBtn();
+      if (!autoOn()) { if (v.ready) hint.textContent = "Ready. Take the photo, then lay down the next piece."; return; }
+      const a = RailLive.autoShutter(A, v, L.pc, L.sig, performance.now(), L.runs);
+      if (sh) { sh.style.setProperty("--arm", a.progress); sh.classList.toggle("arming", a.progress > 0); }
+      if (a.waiting) { hint.textContent = "Got it. Swap in the next piece, or tap Done."; badge.className = "cam-badge ok"; badge.textContent = `${batch.count()} shot`; }
+      else if (v.ready) hint.textContent = "Hold still, taking it…";
+      if (a.fire && !st.busy) batchShot();
     };
-    const toStatic = () => { L.mode = "static"; L.pc = L.paper = null; if (!stage.classList.contains("review")) { $c(".ov").innerHTML = camOverlay(st.type); badge.hidden = true; hint.textContent = CAM_HINT; } };
+    const autoBtn = () => { const b = $c(".cam-auto"); if (!b) return; b.hidden = L.mode !== "live" || stage.classList.contains("review"); b.setAttribute("aria-pressed", autoOn()); b.textContent = autoOn() ? "Auto-shoot on" : "Auto-shoot off"; };
+    const doneBtn = () => { const b = $c(".cam-done"); if (!b) return; const n = batch.count(), last = batch.last && batch.last(); b.innerHTML = `${last ? `<img src="${esc(last)}" alt="">` : ""}${n ? `Done, ${n}` : "Done"}`; b.setAttribute("aria-label", n ? `Done, ${plural(n, "piece")} to check` : "Done"); };
+    /* batch: one shot, straight to the queue; the camera keeps running */
+    async function batchShot() {
+      if (st.busy) return; st.busy = true;
+      try {
+        const img = grab(); if (!img) return;
+        const guided = L.mode === "live" && !!L.pc, crop = guided ? RailLive.cropOf(L.pc) : RailPhoto.FRAME.garment;
+        RailLive.shotTaken(A, L.pc, L.sig);
+        const fl = $c(".cam-flash"); if (fl) { fl.classList.remove("on"); void fl.offsetWidth; fl.classList.add("on"); }
+        try { navigator.vibrate && navigator.vibrate(25); } catch {}
+        const r = RailPhoto.correct(img, L.mode === "live" ? (L.paper ? L.paper.rect : null) : RailPhoto.FRAME.paper);
+        const blob = await encode(r.img, crop);
+        batch.onShot({blob, how: r.how, type: st.type === "auto" ? null : st.type, cam: true, guided});
+        doneBtn();
+        if (!autoOn() || L.mode !== "live") { hint.textContent = `Got it, ${batch.count()} so far. Lay down the next piece.`; }
+      } finally { st.busy = false; }
+    }
+    async function batchFiles(files) {
+      for (const f of files) {
+        try {
+          const bmp = await createImageBitmap(f, {imageOrientation: "from-image"});
+          const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+          const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+          const g = c.getContext("2d", {willReadFrequently: true}); g.drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close();
+          const r = RailPhoto.correct(g.getImageData(0, 0, c.width, c.height), null);
+          batch.onShot({blob: await encode(r.img, {x: 0, y: 0, w: 1, h: 1}), how: r.how, type: st.type === "auto" ? null : st.type, cam: false, guided: false});
+          doneBtn();
+        } catch { toast("Couldn't open one of those photos."); }
+      }
+      hint.textContent = `${plural(batch.count(), "photo")} so far. Shoot more, or tap Done.`;
+    }
+    const toStatic = () => { L.mode = "static"; L.pc = L.paper = null; if (!stage.classList.contains("review")) { $c(".ov").innerHTML = camOverlay(st.type); badge.hidden = true; hint.textContent = CAM_HINT; } if (batch) autoBtn(); };
     const guideTick = () => {
       L.timer = 0;
       if (!st.stream || L.mode === "static") return;
@@ -2711,11 +3191,13 @@ function openCamera(type, file) {
           L.paper = RailLive.findPaper(small, L.pc && L.pc.grid);
           if (L.mask) L.pc = RailLive.piece(L.mask, RailCut.S, GW, GH, L.paper);
           if (!L.busy) {
-            const f = grab(240), t0 = performance.now(); L.busy = true;
+            const f = grab(240), at = small, t0 = performance.now(); L.busy = true;
             RailCut.run(f).then(m => {
               L.slow = performance.now() - t0 > 4000 ? L.slow + 1 : 0;
               if (L.slow >= 3) return toStatic();   // too slow on this phone to be a help: the fixed outline is better
               L.mask = m; L.prev = L.pc; L.pc = RailLive.piece(m, RailCut.S, GW, GH, L.paper);
+              L.runs = (L.runs || 0) + 1;
+              if (batch) L.sig = RailLive.sigOf(at, L.pc);      // the piece's colour in the very frame the model looked at
             }).catch(toStatic).finally(() => { L.busy = false; guideDraw(); });
           }
           guideDraw();
@@ -2743,24 +3225,32 @@ function openCamera(type, file) {
       // no known paper spot in a library photo: gentle automatic nudge until they tap something white
       fix(null); stage.style.aspectRatio = `${c.width} / ${c.height}`; review();
     }
-    async function finish() {
-      // camera shots are cropped to the outline; library photos are kept whole
-      const src = document.createElement("canvas"); src.width = st.fixed.width; src.height = st.fixed.height;
-      src.getContext("2d").putImageData(new ImageData(st.fixed.data, st.fixed.width, st.fixed.height), 0, 0);
-      const G = st.fromCam ? st.crop || RailPhoto.FRAME.garment : {x: 0, y: 0, w: 1, h: 1};
+    // colour-fixed image -> JPEG of the crop G (0-1), long side at most 900
+    async function encode(fixed, G) {
+      const src = document.createElement("canvas"); src.width = fixed.width; src.height = fixed.height;
+      src.getContext("2d").putImageData(new ImageData(fixed.data, fixed.width, fixed.height), 0, 0);
       const sx = G.x * src.width, sy = G.y * src.height, sw = G.w * src.width, sh = G.h * src.height, k = Math.min(1, 900 / Math.max(sw, sh));
       const out = document.createElement("canvas"); out.width = Math.round(sw * k); out.height = Math.round(sh * k);
       out.getContext("2d").drawImage(src, sx, sy, sw, sh, 0, 0, out.width, out.height);
+      src.width = src.height = 0;   // let go of the big canvas now (older iPhones run out of canvas memory)
       const blob = await new Promise(ok => out.toBlob(ok, "image/jpeg", .85));
-      close({blob, url: URL.createObjectURL(blob), how: st.how, type: st.type, cam: st.fromCam, guided: st.fromCam && L.mode === "live"});
+      out.width = out.height = 0;
+      return blob;
+    }
+    async function finish() {
+      // camera shots are cropped to the outline; library photos are kept whole
+      const blob = await encode(st.fixed, st.fromCam ? st.crop || RailPhoto.FRAME.garment : {x: 0, y: 0, w: 1, h: 1});
+      close({blob, url: URL.createObjectURL(blob), how: st.how, type: st.type, picked: !!st.picked, cam: st.fromCam, guided: st.fromCam && L.mode === "live"});
     }
 
     el.addEventListener("click", async e => {
       const ct = e.target.closest("[data-ct]");
-      if (ct) { st.type = ct.dataset.ct; el.querySelectorAll("[data-ct]").forEach(b => b.setAttribute("aria-pressed", b === ct)); if (L.mode !== "live") $c(".ov").innerHTML = camOverlay(st.type); return; }
+      if (ct) { st.type = ct.dataset.ct; st.picked = true; el.querySelectorAll("[data-ct]").forEach(b => b.setAttribute("aria-pressed", b === ct)); if (L.mode !== "live") $c(".ov").innerHTML = camOverlay(st.type); return; }
       const b = e.target.closest("[data-c]"), c = b && b.dataset.c;
-      if (c === "close") return close(null);
+      if (c === "close" || c === "done") return close(batch ? true : null);
       if (c === "lib") return $c("[data-c=lib-in]").click();
+      if (c === "auto") { ls("rail.autoshoot", !autoOn()); A.since = 0; autoBtn(); const sh = $c(".cam-shut"); if (sh) sh.classList.remove("arming"); return; }
+      if (c === "shoot" && batch) return batchShot();
       if (c === "shoot" && !st.busy) {
         st.busy = true; const img = grab(); st.busy = false;
         if (!img) return;
@@ -2780,7 +3270,11 @@ function openCamera(type, file) {
         if (res.how === "paper") { st.how = "tap"; review(); }
       }
     });
-    el.addEventListener("change", e => { if (e.target.dataset.c === "lib-in" && e.target.files[0]) fromFile(e.target.files[0]).catch(() => toast("Couldn't open that photo.")); });
+    el.addEventListener("change", e => {
+      if (e.target.dataset.c !== "lib-in" || !e.target.files[0]) return;
+      if (batch) { const fs = [...e.target.files]; e.target.value = ""; return batchFiles(fs); }
+      fromFile(e.target.files[0]).catch(() => toast("Couldn't open that photo."));
+    });
     async function startCam() {
       st.orig = st.fixed = null; st.fromCam = false;
       try {
@@ -2813,13 +3307,22 @@ async function cutBlob(blob, onProgress) {
   // WebP where the browser can write it (smaller), PNG otherwise (Safari hands back PNG for webp anyway)
   let b = await new Promise(ok => out.toBlob(ok, "image/webp", .9));
   if (!b || b.type !== "image/webp") b = await new Promise(ok => out.toBlob(ok, "image/png"));
-  return {ok: true, blob: b, ext: b.type === "image/webp" ? "webp" : "png", url: URL.createObjectURL(b), colour: RailPhoto.pieceColour(r.img)};
+  let guess = null; try { guess = RailGuess.guess(r.img); } catch {}
+  src.width = src.height = out.width = out.height = 0;   // free canvas memory now, not at the next collection (older iPhones)
+  return {ok: true, blob: b, ext: b.type === "image/webp" ? "webp" : "png", url: URL.createObjectURL(b), colour: RailPhoto.pieceColour(r.img), guess};
 }
 const cutWarm = () => { try { RailCut.load().catch(() => {}); } catch {} };   // start the one-time download early
 
 function addItemSheet() {
-  const st = {blob:null, url:"", how:"", cut:null, useCut:true, cutting:false, pct:0, cutWhy:"", auto:null};
+  const st = {blob:null, url:"", how:"", cut:null, useCut:true, cutting:false, pct:0, cutWhy:"", auto:null, typeSet:false, autoName:""};
   cutWarm();
+  // The name fills itself from the colour and type ("Navy tee") while it's empty or still what we filled; type it to change it.
+  const fillName = sh => {
+    const f = $("#a-name", sh); if (!f) return;
+    const sug = RailGuess.nameFor($("#a-colour", sh)?.value || st.auto?.name || "", $("#a-type", sh).value);
+    if (!f.value.trim() || f.value.trim() === st.autoName) f.value = sug;
+    st.autoName = sug;
+  };
   // The colour is measured from the photo (photo.js pieceColour) and filled in as a plain clothing name. The person can
   // change it; we only fill the field while it's empty or still holds what we filled.
   const colourHint = () => `<span class="sw" style="background:${st.auto.hex}"></span>Measured from the photo${st.how === "auto" ? ", roughly (no white paper)" : ""}. Change it if it's off.`;
@@ -2840,11 +3343,11 @@ function addItemSheet() {
   };
   const paint = sh => {
     const keep = ["a-name", "a-colour", "a-type"].map(id => $("#" + id, sh)?.value);
-    sh.innerHTML = `<div class="grab"></div><h2>Add a piece</h2><p class="lead">Lay it flat and shoot straight down, with something plain white in the shot, like printer paper, a receipt or a napkin. Phones tint every photo; the white lets the app show your navy as navy, not black. The background comes off on its own.</p>
+    sh.innerHTML = `<div class="grab"></div><h2>Add a piece</h2>${st.url ? "" : `<div class="bunch"><p><b>Adding several?</b>The camera stays open, you swap pieces, and it names them for you.</p><button class="btn small primary" data-a="bunch">Add a bunch</button></div>`}<p class="lead">Lay it flat and shoot straight down, with something plain white in the shot, like printer paper, a receipt or a napkin. Phones tint every photo; the white lets the app show your navy as navy, not black. The background comes off on its own.</p>
       <div class="photo-pick">${st.url ? `<img src="${esc(showUrl())}" alt=""${st.cut && st.useCut ? ` class="cut"` : ""}>` : ""}<button class="btn small${st.url ? "" : " primary"}" data-a="camera">${st.url ? "Retake" : "Take photo"}</button><label class="btn small ghost">Choose photo<input type="file" accept="image/*" id="a-photo" class="sr"></label>
         ${st.url ? `<span class="how${st.how === "auto" ? " warn" : ""}">${st.how === "auto" ? "Colour is approximate. Retake with something plain white in the shot to fix it." : "Colour fixed with a white reference."}</span>` : ""}
         ${cutRow()}</div>
-      <label class="f">Name<input id="a-name" placeholder="e.g. Waffle henley"></label>
+      <label class="f">Name<input id="a-name" placeholder="Fills in from the photo, or type one"></label>
       <label class="f">Colour<input id="a-colour" placeholder="${st.cutting ? "Measuring from the photo…" : "e.g. oatmeal"}"></label>
       <p class="fhint" id="a-colour-hint"${st.auto ? "" : " hidden"}>${st.auto ? colourHint() : ""}</p>
       <label class="f">Type<select id="a-type">${typeEntries().map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>
@@ -2867,7 +3370,7 @@ function addItemSheet() {
     const take = async (file) => {
       const r = await openCamera($("#a-type", sh).value, file);
       if (!r) return;
-      const type = r.type;
+      const type = r.type; if (r.picked) st.typeSet = true;
       Object.assign(st, {blob: r.blob, url: r.url, how: r.how, cut: null, useCut: true, cutting: true, pct: 0, cutWhy: ""}); paint(sh); $("#a-type", sh).value = type;
       const mine = st.blob;
       let last = 0;
@@ -2876,35 +3379,239 @@ function addItemSheet() {
       if (st.blob !== mine) return;             // retaken meanwhile
       st.cutting = false; st.cut = res.ok ? res : null; st.cutWhy = res.ok ? "" : res.why;
       fillColour(sh, res.colour, res.ok);
+      // nobody picked a type: go with the shape's guess (guess.js)
+      if (!st.typeSet && res.guess && TYPE_LABEL[res.guess.type]) $("#a-type", sh).value = res.guess.type;
+      fillName(sh);
       // a failed cut-out never throws, so tell the owner about it (numbers only, never the photo) to find patterns
       if (!res.ok) reportError(`Cut-out didn't work: ${res.why} (${r.cam ? (r.guided ? "live camera" : "camera") : "library"}, colour ${r.how}, piece ${Math.round((res.coverage || 0) * 100)}% of photo, border ${Math.round((res.border || 0) * 100)}%, ${res.size ? res.size.join("x") : "?"}, ${type})`);
       refresh(sh);
     };
-    sh.onchange = async e => { if (e.target.id === "a-photo" && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ""; take(f); } };
+    sh.onchange = async e => {
+      if (e.target.id === "a-type") { st.typeSet = true; fillName(sh); }
+      if (e.target.id === "a-colour") fillName(sh);
+      if (e.target.id === "a-photo" && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ""; take(f); }
+    };
     sh.onclick = async e => {
       const b = e.target.closest("[data-a]"); if (!b) return;
       if (b.dataset.a === "camera") return take(null);
+      if (b.dataset.a === "bunch") return batchStart();
       if (b.dataset.a === "cancel") return closeSheet();
       if (b.dataset.a === "cut-on" || b.dataset.a === "cut-off") { st.useCut = b.dataset.a === "cut-on"; refresh(sh); return; }
       if (b.dataset.a !== "save" || st.cutting) return;
-      const name = $("#a-name", sh).value.trim(), colour = $("#a-colour", sh).value.trim(), type = $("#a-type", sh).value;
+      const colour = $("#a-colour", sh).value.trim(), type = $("#a-type", sh).value, name = $("#a-name", sh).value.trim() || RailGuess.nameFor(colour, type);
       const err = $("#a-err", sh);
-      if (!st.blob || !name || !colour) { err.hidden = false; err.textContent = "Add a photo, a name and a colour."; return; }
+      if (!st.blob || !colour) { err.hidden = false; err.textContent = !st.blob ? "Take a photo of it first." : "Add its colour."; return; }
       const id = Math.random().toString(36).slice(2, 8), full = `photos/items/${todayStr()}_${id}.jpg`;
       const it = {code:null, name, colour, type, slot: TYPES[type], avoid:false, uncalibrated: st.how === "auto", colour_ref: st.how || "auto", photo: full, added: todayStr()};
       // keep the measured colour unless they renamed it to a different colour (then their word wins, and so does its swatch)
       if (st.auto && colourOf(colour).name === colourOf(st.auto.name).name) it.hex = st.auto.hex;
-      const uploads = [{path: full, b64: await blobToB64(st.blob)}];
+      const uploads = [await stashUpload(full, st.blob)];
       imgCache.set(full, st.url);
       if (st.cut && st.useCut) {
         const cp = `photos/items/${todayStr()}_${id}.cut.${st.cut.ext}`;
         it.photo = cp; it.photo_full = full; imgCache.set(cp, st.cut.url);
-        uploads.unshift({path: cp, b64: await blobToB64(st.cut.blob)});
+        uploads.unshift(await stashUpload(cp, st.cut.blob));
       }
       run("addItem", {item: it, uploads});
       closeSheet(); toast(`${name} added. It can show up in tomorrow's fits.`);
     };
   });
+}
+
+/* ---------------- "Add a bunch" ----------------
+   Shoot a whole closet in one go. The camera stays open (openCamera's batch mode) and each shot lands in this queue,
+   which works through them one at a time in the background: cut-out, measured colour, a type guess from the cut-out's
+   shape (guess.js), dressiness (from type and name, engine.js) and a plain name like "Navy crewneck". Then one review
+   grid: fix a type with one tap, rename, drop doubles, Save all.
+   One at a time and small (900px shots, 640px cut-outs) so older iPhones keep up. The shots and what's been worked out
+   stay on the phone (Cache API + a short list in localStorage), so a reload, or an iPhone closing the app in the
+   background, doesn't lose a shooting session. */
+const BATCH_CACHE = "rail-batch";
+const BT = {shots: (ls("rail.batch") || []).filter(b => b && b.id), urls: new Map(), blobs: new Map(), running: false, sheet: null, edit: null};
+const batchSave = () => ls("rail.batch", BT.shots.map(b => Object.assign({}, b, {working: undefined})));
+const bKey = (id, kind) => new Request(`/__batch/${id}.${kind}`);
+async function batchPut(id, kind, blob) {
+  BT.blobs.set(id + kind, blob);
+  try { await (await caches.open(BATCH_CACHE)).put(bKey(id, kind), new Response(blob)); } catch {}
+}
+async function batchBlob(id, kind) {
+  if (BT.blobs.has(id + kind)) return BT.blobs.get(id + kind);
+  try { const r = await (await caches.open(BATCH_CACHE)).match(bKey(id, kind)); if (r) { const b = await r.blob(); BT.blobs.set(id + kind, b); return b; } } catch {}
+  return null;
+}
+// what each card shows: the cut-out unless they chose the plain photo (or there's no cut-out yet)
+const bKind = b => b.ok && b.useCut !== false ? "cut" : "jpg";
+function batchUrl(b) {
+  const k = b.id + bKind(b);
+  if (BT.urls.has(k)) return BT.urls.get(k);
+  BT.urls.set(k, "");
+  batchBlob(b.id, bKind(b)).then(bl => { if (!bl) return; const u = URL.createObjectURL(bl); BT.urls.set(k, u); document.querySelectorAll(`img[data-bimg="${b.id}"]`).forEach(i => { if (bKind(b) === i.dataset.kind) i.src = u; }); });
+  return "";
+}
+const bType = b => b.typeSet || b.chip || b.guess?.type || "tee";
+const bColour = b => b.colourSet != null ? b.colourSet : b.colour?.name || "";
+const bName = b => b.nameSet || RailGuess.nameFor(bColour(b), bType(b));
+const bLevel = b => b.formality || Math.round(RailEngine.attrs({type: bType(b), name: bName(b), colour: bColour(b), slot: TYPES[bType(b)]}).level);
+// a second shot of the same piece (the auto-shutter fired twice, or it was shot again): same shape, same colour
+function bDouble(i) {
+  const a = BT.shots[i], p = BT.shots[i - 1];
+  if (!a || !p || !a.guess?.v || !p.guess?.v || !a.colour?.hex || !p.colour?.hex) return false;
+  const lab = h => RailPhoto.lab([1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)));
+  return RailGuess.dist(a.guess.v, p.guess.v) < 0.25 && RailPhoto.de2000(lab(a.colour.hex), lab(p.colour.hex)) < 8;
+}
+const batchPending = () => BT.shots.filter(b => !b.done).length;
+
+async function batchAdd(r) {
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const b = {id, how: r.how, chip: r.type || null, cam: r.cam, guided: r.guided, done: false};
+  BT.shots.push(b); BT.lastUrl = URL.createObjectURL(r.blob); BT.urls.set(id + "jpg", BT.lastUrl);
+  await batchPut(id, "jpg", r.blob); batchSave();
+  batchWork();
+}
+async function batchWork() {
+  if (BT.running) return; BT.running = true;
+  try {
+    for (;;) {
+      const b = BT.shots.find(x => !x.done && !x.failed); if (!b) break;
+      b.working = true; batchRefresh(b.id);
+      const blob = await batchBlob(b.id, "jpg");
+      if (!blob) { BT.shots = BT.shots.filter(x => x !== b); batchSave(); continue; }   // its photo is gone (site data cleared)
+      const res = await cutBlob(blob).catch(() => ({ok: false, why: navigator.onLine ? "the cut-out tool didn't load" : "offline"}));
+      if (!BT.shots.includes(b)) continue;                       // removed meanwhile
+      if (!res.ok && /didn't load|offline/.test(res.why)) { b.working = false; b.failed = res.why; batchRefresh(b.id); break; }   // try again later
+      Object.assign(b, {ok: !!res.ok, why: res.ok ? "" : res.why, colour: res.colour ? {name: res.colour.name, hex: res.colour.hex} : null,
+        guess: res.guess ? {type: res.guess.type, sure: res.guess.sure, options: res.guess.options, v: res.guess.v.map(x => +x.toFixed(3))} : null});
+      if (res.ok) { b.cutExt = res.ext; await batchPut(b.id, "cut", res.blob); BT.urls.set(b.id + "cut", res.url); }
+      else reportError(`Cut-out didn't work: ${res.why} (bunch, ${b.cam ? (b.guided ? "live camera" : "camera") : "library"}, colour ${b.how}, piece ${Math.round((res.coverage || 0) * 100)}% of photo, border ${Math.round((res.border || 0) * 100)}%, ${res.size ? res.size.join("x") : "?"})`);
+      b.done = true; b.working = false; batchSave(); batchRefresh(b.id);
+      await new Promise(ok => setTimeout(ok, 30));               // let the camera and the page breathe between pieces
+    }
+  } finally { BT.running = false; batchRefresh(); }
+}
+addEventListener("online", () => { if (BT.shots.some(b => b.failed)) { BT.shots.forEach(b => { b.failed = null; }); batchWork(); } });
+function batchStart() {
+  cutWarm();
+  closeSheet();
+  openCamera(null, null, {onShot: batchAdd, count: () => BT.shots.length, last: () => BT.lastUrl})
+    .then(() => { if (BT.shots.length) batchReview(); else render(); });
+}
+
+/* the review grid */
+function bCard(b, i) {
+  const url = batchUrl(b), t = bType(b), opts = [t, ...(b.chip ? [] : (b.guess?.options || ["crewneck", "trousers", "shoes"]))].filter((k, j, a) => TYPE_LABEL[k] && a.indexOf(k) === j).slice(0, 3);
+  const busy = !b.done;
+  return `<div class="bcard${busy ? " busy" : ""}" data-b="${b.id}">
+    <button class="bph${b.ok && b.useCut !== false ? " cut" : ""}" data-bb="edit" aria-label="Edit ${esc(busy ? "this piece" : bName(b))}">${url ? `<img data-bimg="${b.id}" data-kind="${bKind(b)}" src="${esc(url)}" alt="">` : `<img data-bimg="${b.id}" data-kind="${bKind(b)}" alt="">`}
+      ${busy ? `<span class="bspin">${b.failed ? "Waiting for a connection" : b.working ? "Working on it…" : "In line…"}</span>` : ""}</button>
+    <button class="bx" data-bb="drop" aria-label="Remove this one"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <b class="bn">${busy ? "&nbsp;" : esc(bName(b))}</b>
+    ${busy ? "" : `<div class="bt" role="group" aria-label="Type">${opts.map(k => `<button class="chip" data-bb="type" data-k="${k}" aria-pressed="${k === t}">${esc(TYPE_LABEL[k])}</button>`).join("")}<button class="chip more" data-bb="edit">Other</button></div>`}
+    ${!busy && !b.ok ? `<p class="bw">Kept the background${b.why ? ` (${esc(b.why)})` : ""}.</p>` : ""}
+    ${!busy && bDouble(i) ? `<p class="bw">Same as the one before? <button class="link" data-bb="drop">Remove it</button></p>` : ""}
+  </div>`;
+}
+function batchHtml() {
+  const n = BT.shots.length, left = batchPending();
+  return `<h2>check your pieces</h2>
+    <p class="lead">${n ? `${plural(n, "piece")}. ${left ? `Working through them, ${left} to go. ` : ""}The guess is the first chip: tap another if it's off, or the photo to rename it.` : "Nothing here yet."}</p>
+    <div class="bgrid">${BT.shots.map(bCard).join("")}</div>
+    <div class="sheet-actions"><button class="btn ghost" data-bb="more">Shoot more</button><button class="btn primary" data-bb="save"${!n || left ? " disabled" : ""}>${left ? `Finishing, ${left} to go` : `Save all ${n || ""}`.trim()}</button></div>
+    <p class="bfoot"><button class="link" data-bb="discard">Discard these photos</button></p>`;
+}
+function bEditHtml(b) {
+  const t = bType(b), lv = bLevel(b), url = batchUrl(b);
+  return `<h2>${esc(bName(b))}</h2>
+    <div class="photo-pick"><img data-bimg="${b.id}" data-kind="${bKind(b)}" src="${esc(url)}" alt=""${b.ok && b.useCut !== false ? ` class="cut"` : ""}>
+      ${b.ok ? `<div class="cutbar"><button class="chip" data-bb="cut" data-v="1" aria-pressed="${b.useCut !== false}">Cut out</button><button class="chip" data-bb="cut" data-v="0" aria-pressed="${b.useCut === false}">Keep background</button></div>` : ""}
+      ${b.how === "auto" ? `<span class="how warn">No white paper in this one, so the colour is approximate.</span>` : ""}</div>
+    <label class="f">Name<input id="b-name" value="${esc(bName(b))}" autocomplete="off"></label>
+    <label class="f">Colour<input id="b-colour" value="${esc(bColour(b))}" placeholder="e.g. oatmeal" autocomplete="off"></label>
+    ${b.colour?.hex ? `<p class="fhint"><span class="sw" style="background:${b.colour.hex}"></span>Measured from the photo.</p>` : ""}
+    <label class="f">Type<select id="b-type">${typeEntries().map(([k, l]) => `<option value="${k}"${k === t ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+    ${dressy() ? `<div class="lvl"><p class="rl">Dressiness</p><div class="filters" role="group" aria-label="Dressiness">${[1, 2, 3, 4, 5].map(v => `<button class="chip" data-bb="lvl" data-v="${v}" aria-pressed="${v === lv}" aria-label="${v}, ${LEVELS[v - 1]}">${v}</button>`).join("")}</div><p class="lead">${LEVELS[lv - 1]}${b.formality ? "." : ", guessed from its type and name."}</p></div>` : ""}
+    <div class="sheet-actions"><button class="btn ghost" data-bb="drop">Remove</button><button class="btn primary" data-bb="back">Done</button></div>`;
+}
+function batchRefresh(id) {
+  const sh = BT.sheet; if (!sh || !sh.isConnected || sh.hidden) return;
+  if (BT.edit) return;                                       // don't pull the form out from under someone typing
+  if (id) {
+    const i = BT.shots.findIndex(x => x.id === id), el = sh.querySelector(`.bcard[data-b="${id}"]`);
+    if (el && i >= 0) el.outerHTML = bCard(BT.shots[i], i);
+    const nx = BT.shots[i + 1] && sh.querySelector(`.bcard[data-b="${BT.shots[i + 1].id}"]`); if (nx) nx.outerHTML = bCard(BT.shots[i + 1], i + 1);   // its "same as before" note
+  }
+  const lead = sh.querySelector(".lead"), acts = sh.querySelector(".sheet-actions");
+  if (lead && acts) { const tmp = document.createElement("div"); tmp.innerHTML = batchHtml(); lead.replaceWith(tmp.querySelector(".lead")); acts.replaceWith(tmp.querySelector(".sheet-actions")); }
+}
+function batchReview() {
+  BT.edit = null;
+  BT.shots.forEach(b => { b.failed = null; }); batchWork();   // pick up where it left off (a reload, or the cut-out tool now loads)
+  const paint = sh => { sh.innerHTML = `<div class="grab"></div>` + (BT.edit ? bEditHtml(BT.edit) : batchHtml()); };
+  const keepEdit = sh => {
+    const b = BT.edit; if (!b) return;
+    const n = $("#b-name", sh), c = $("#b-colour", sh), t = $("#b-type", sh);
+    if (c) { const v = c.value.trim(); b.colourSet = v === (b.colour?.name || "") ? null : v; }
+    if (t && t.value !== bType(b)) b.typeSet = t.value;
+    if (n) { const v = n.value.trim(); b.nameSet = v && v !== RailGuess.nameFor(bColour(b), bType(b)) ? v : null; }
+    batchSave();
+  };
+  openSheet("", sh => {
+    BT.sheet = sh; paint(sh);
+    sh.onchange = e => { if (e.target.id === "b-type" && BT.edit) { const old = bName(BT.edit); keepEdit(sh); const n = $("#b-name", sh); if (n && n.value.trim() === old) n.value = bName(BT.edit); } };
+    sh.onclick = async e => {
+      const a = e.target.closest("[data-bb]"); if (!a) return;
+      const act = a.dataset.bb, card = a.closest("[data-b]"), b = BT.edit || (card && BT.shots.find(x => x.id === card.dataset.b));
+      if (act === "type" && b) { b.typeSet = a.dataset.k; b.formality = null; batchSave(); return batchRefresh(b.id); }
+      if (act === "edit" && b && b.done) { BT.edit = b; paint(sh); sh.scrollTop = 0; return; }
+      if (act === "back") { keepEdit(sh); BT.edit = null; paint(sh); return; }
+      if (act === "cut" && b) { keepEdit(sh); b.useCut = a.dataset.v === "1"; batchSave(); paint(sh); return; }
+      if (act === "lvl" && b) { keepEdit(sh); const v = +a.dataset.v; b.formality = v === bLevel(Object.assign({}, b, {formality: null})) ? null : v; batchSave(); paint(sh); return; }
+      if (act === "drop" && b) {
+        BT.shots = BT.shots.filter(x => x !== b); batchSave(); BT.edit = null;
+        try { caches.open(BATCH_CACHE).then(c => { c.delete(bKey(b.id, "jpg")); c.delete(bKey(b.id, "cut")); }); } catch {}
+        if (!BT.shots.length) { closeSheet(); render(); return toast("Removed. Nothing left to save."); }
+        paint(sh); return;
+      }
+      if (act === "more") { keepEdit(sh); BT.edit = null; return batchStart(); }
+      if (act === "discard") {
+        if (a.dataset.armed !== "1") { a.dataset.armed = "1"; a.textContent = `Tap again to discard ${plural(BT.shots.length, "photo")}`; return; }
+        batchClear(); closeSheet(); render(); return toast("Discarded");
+      }
+      if (act === "save" && !batchPending()) { a.disabled = true; await batchSaveAll(); }
+    };
+  });
+}
+async function batchSaveAll() {
+  const list = BT.shots.filter(b => b.done), day = todayStr();
+  let n = 0;
+  for (const b of list) {
+    const full = await batchBlob(b.id, "jpg"); if (!full) continue;
+    const id = Math.random().toString(36).slice(2, 8), fp = `photos/items/${day}_${id}.jpg`, type = bType(b), colour = bColour(b) || "Grey";
+    const it = {code: null, name: bName(b), colour, type, slot: TYPES[type], avoid: false, uncalibrated: b.how === "auto", colour_ref: b.how || "auto", photo: fp, added: day};
+    if (b.colour?.hex && colourOf(colour).name === colourOf(b.colour.name).name) it.hex = b.colour.hex;
+    if (b.formality) it.formality = b.formality;
+    const uploads = [await stashUpload(fp, full)];
+    imgCache.set(fp, URL.createObjectURL(full));
+    const cut = b.ok && b.useCut !== false && await batchBlob(b.id, "cut");
+    if (cut) {
+      const cp = `photos/items/${day}_${id}.cut.${b.cutExt || "webp"}`;
+      it.photo = cp; it.photo_full = fp; imgCache.set(cp, URL.createObjectURL(cut));
+      uploads.unshift(await stashUpload(cp, cut));
+    }
+    run("addItem", {item: it, uploads}); n++;
+  }
+  batchClear(); closeSheet();
+  toast(n ? `${plural(n, "piece")} added. They can show up in your next fits.` : "Nothing to save.");
+}
+function batchClear() {
+  BT.shots = []; BT.edit = null; BT.blobs.clear(); BT.urls.forEach(u => { try { u && URL.revokeObjectURL(u); } catch {} }); BT.urls.clear(); BT.lastUrl = "";
+  batchSave(); try { caches.delete(BATCH_CACHE); } catch {}
+}
+// Today: a shooting session that never got saved (closed the app, phone restarted)
+function batchWaitingHtml() {
+  if (!BT.shots.length) return "";
+  return `<section class="setup bwait" aria-label="Photos waiting"><h3>${plural(BT.shots.length, "photo")} waiting</h3>
+    <p class="lead">From your last shooting session. Check them and save them to your closet.</p>
+    <div class="actions"><button class="btn primary" data-act="batch-review">Check them</button></div></section>`;
 }
 
 /* A piece added before cut-outs (or kept with its background): cut it out now from the stored photo. */
@@ -2918,7 +3625,7 @@ async function recutItem(code, btn) {
     if (!res.ok) { toast(`Couldn't cut this one out (${res.why}).`); btn.disabled = false; btn.textContent = label; return; }
     const cp = from.replace(/\.jpg$/, "") + `.cut.${res.ext}`;
     imgCache.set(cp, res.url);
-    run("setItem", {code, patch: {photo: cp, photo_full: from}, uploads: [{path: cp, b64: await blobToB64(res.blob)}]});
+    run("setItem", {code, patch: {photo: cp, photo_full: from}, uploads: [await stashUpload(cp, res.blob)]});
     toast("Background removed"); itemSheet(code);
   } catch { toast("Couldn't open that photo right now."); btn.disabled = false; btn.textContent = label; }
 }
@@ -2969,22 +3676,31 @@ document.addEventListener("click", async e => {
   }
   if (act === "month") { diaryOff = Math.max(0, diaryOff + +a.dataset.m); render(); return; }
   if (act === "day") { const el = document.getElementById("e-" + a.dataset.d); if (el) el.scrollIntoView({behavior: "smooth", block: "start"}); return; }
-  if (act === "rules-ok") { run("setRules", {patch: {}}); tab = "today"; render(); scrollTo(0, 0); return toast("Rules saved"); }
+  if (act === "rules-ok") { const fromCard = tab === "today"; run("setRules", {patch: {confirmed: true}}); tab = "today"; render(); if (!fromCard) scrollTo(0, 0); return toast("Rules saved"); }
   if (act === "skip-setup") { run("setupDone", {}); return toast("Setup hidden. Suggest fits is on Today."); }
   if (act === "style-pick") {
     const k = a.dataset.k, cur = myStyles(), on = cur.includes(k);
     if (on && cur.length === 1) return toast("Keep at least one style");
     const next = STYLE_LIST.map(x => x[0]).filter(x => x === k ? !on : cur.includes(x));
-    return run("setRules", {patch: {styles: next}});
+    return run("setRules", {patch: Object.assign({styles: next}, a.closest(".setup") ? {confirmed: false} : {})});
   }
   if (act === "day-style") { ls("rail.style", a.dataset.k); return render(); }
   if (act === "rule") {
     const k = a.dataset.k, v = a.dataset.v === "true" ? true : a.dataset.v === "false" ? false : a.dataset.v;
-    return run("setRules", {patch: {[k]: v}});
+    return run("setRules", {patch: Object.assign({[k]: v}, a.closest(".setup") ? {confirmed: false} : {})});
   }
   if (act === "build-with") return buildFit({items: [a.dataset.code]});
+  if (act === "style-it") return styleIt(a.dataset.code);
+  if (act === "next-buy") return nextBuySheet();
+  if (act === "trip") return tripSheet();
+  if (act === "cpw") return cpwSheet();
+  if (act === "chal-show") return chalShow();
+  if (act === "chal-skip") { const c = chal.v; if (c) ls("rail.chal", {date: todayStr(), skip: chalSkip().concat([c.id])}); return render(); }
+  if (act === "show-forgotten") { closetFilter = "forgotten"; tab = "closet"; render(); scrollTo(0, 0); return; }
   if (act === "item") return itemSheet(a.dataset.code);
   if (act === "add-item") return addItemSheet();
+  if (act === "add-bunch") return batchStart();
+  if (act === "batch-review") return BT.shots.length ? batchReview() : render();
   if (act === "signout") {
     if (queue.length && isAccount()) return toast(`${queue.length} change(s) haven't synced yet. Get online first.`);
     try { window.google?.accounts?.id?.disableAutoSelect(); } catch {}

@@ -97,7 +97,25 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   `style`. New types: polo, dressshirt, blazer, chinos, slacks, loafers, dressshoes, tie, belt; `typeOrder()` puts the
   dressy ones first in the camera chips and add sheet for dressier styles. Tests: `node test/styles.mjs <data>`,
   `node test/styles-ui.mjs <data> <out>`.
-- First visit (`setupHtml()` on Today): a 3-step card (add pieces with per-category counts → check rules → first fits) shown
+- Add a bunch (since 2026.12.04-n): `batchStart()` opens `openCamera(null, null, batch)`. The camera stays open; each shot is
+  colour-fixed, cropped and handed to `batchAdd()`; "Any piece" is the default chip (a picked chip sticks for the next shots).
+  Auto-shutter (`RailLive.autoShutter`, on by default, `rail.autoshoot`): fires once the verdict has been ready for 0.9 s, then
+  waits until the piece is gone or its shape/colour changes, and after re-arming waits for two fresh model runs (`L.runs`) so a
+  stale outline never fires on an empty frame. `batchWork()` processes shots one at a time (cut-out, colour, type guess, name);
+  `RailCut.run` is serialized so the live guide and the queue can share the session. Shots and results persist (Cache
+  `rail-batch` + `rail.batch` in localStorage) so a reload doesn't lose a session; Today shows "N photos waiting". Review grid
+  (`batchReview()`): the guess is the first type chip, alternatives one tap away, tap the photo to rename / recolour / keep
+  background / set dressiness, "Same as the one before?" flags doubles, Save all runs one `addItem` per piece.
+  Type guessing (`guess.js`, `RailGuess`): shape features of the cut-out's alpha + nearest neighbours among the owner's 67
+  cut-outs (packed into guess.js). Leave-one-out: right category 90%, exact type 76%, true type among the chips 91%.
+  Retrain after changing features/weights: `node test/guess.mjs --write` (fixture `test/fixtures/closet-masks.json` from cut/).
+  `RailGuess.nameFor(colour, type)` makes "Navy crewneck"; the single add sheet uses it too (name is optional now) and takes
+  the guessed type when no chip was tapped. Tests: `node test/guess.mjs`, `node test/live.mjs`,
+  `node test/bunch.mjs <data> <out>` (real model, fake camera clip: tee, gap, pants).
+- Photo uploads wait in Cache `rail-outbox` (`stashUpload()`), not as base64 in the localStorage queue (5 MB limit).
+- First visit (`setupHtml()` on Today): a 3-step card (add pieces with per-category counts, "Add a bunch" first → check rules
+  right on the card (`quickRulesHtml()`: styles, caps, weather town; changes there save `confirmed: false` until "These look
+  right") → first fits) shown
   while `inSetup()` (friends only): no fit logged yet and `setup_done` not set in wardrobe.json (the "hide this" link sets it via the
   `setupDone` op). Suggest fits names missing categories (`missingSlots()`). Test: `node test/onboarding.mjs <data> <out>`.
 - Share a fit (since 2026.12.04-l): a share button on each Today look, each Suggest fits look and each Diary entry opens
@@ -118,6 +136,37 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   (`myPalette()`, weights not counts) and the pinned piece (`wardrobe.fav`, op `pinFav`) are pushed by `publishBits()` when
   they change. "Post to my profile" is in the share sheet. Email never appears in any profile response. Tests:
   `node test/social.mjs` (Worker access rules) and `node test/friends.mjs <out>` (two phones in Playwright).
+- Closet insights (since 2026.12.04-n, `insights.js`, `RailInsights`, pure, on the phone, built on the engine): a fit is "good"
+  when its look score (LOOK features only: colour, contrast, statement pieces, dressiness, style rules; no weather, no
+  history) clears `GOOD` (0.5, near the middle of Skyler's closet). `nextBuy()` tries a catalogue of plain basics per style
+  (`CATALOG`; suits are a jacket+trousers pair) and counts new good fits each would add (layers only count combos they turn
+  from clearly bad to clearly good), plus `essentials` (a missing slot, no tie/jacket for business, no belt for dressy styles,
+  no layer at all). `forgotten()` = not worn in 30+ days, only once the log goes back 30 days, new pieces excluded.
+  `pack()` = greedy fewest-pieces-most-fits for a trip's days and weather (weather counts here: a fit must be within 1.2 of
+  the best weather score the closet can do), suits travel as pairs, business packs tailored jackets + a coat when cold,
+  belts per shoe colour, ties; then a day-by-day plan. `costPerWear()` uses `item.price` (optional, set in the piece sheet,
+  saved with `setItem`). `challenge()` picks today's prompt (order fixed by the date) that the closet can meet, with engine
+  fits that meet it; skips live in `rail.chal` (localStorage); a worn fit from it keeps `challenge`. In the app: Closet
+  tools row (Next best buy, Pack a trip, Cost per wear), a Forgotten filter chip, Style it on each piece (Suggest fits with
+  `opts.must`, the engine's "build around this piece"), Today's challenge card. Tests: `node test/insights.mjs [data]`
+  (sample closets in `test/closets/closets.mjs`: business-casual dad, suits-only, smart-casual, starter, bare minimum) and
+  `node test/insights-ui.mjs <data> <out>`.
+- Engine policy features added with the sample closets (all FIXED, none fire on Skyler's casual closet): `suitSplit` (a suit
+  jacket only with its own trousers), `tooFormal` (suits/dress shoes in a casual fit, except church), `capDressy` (no cap
+  with a dressy fit, or in a dressier style with loafers/dress shoes/a blazer), `bootsShorts`, `bootsHot`. Business needs a
+  tailored jacket (`tailored()`: blazer, sport coat, suit jacket), not an overcoat; coats don't count toward a style's
+  dressiness. Business casual allows dress shoes (`shoeHi: 5`). A hoodie or sweater worn over a tee counts toward
+  `topTooWarm` (it used to slip past it on hot days).
+- Design pass (since 2026.12.04-o, one CSS block after `.sr{…}` marked "design pass"): titles off Today are a step smaller
+  (`.mast.hero` keeps Today's weekday big); once the title scrolls off, `#minibar` (title, sync, `headBtns()`) slides in
+  (`chrome()` / `onScroll()` after each render); every `.filters` / `.smarts` row bleeds to the screen edge and fades on the
+  side with more (`chipHint()`, classes `more-l` / `more-r`, kept current by a MutationObserver on the sheet); the colour bar
+  and profile strip sit on a track with a faint edge on each swatch so black shows on dark; a closet under 5 pieces is two big
+  columns plus a dashed "Add a piece" tile; Add a piece folds to a round + past 140px of scroll (`html.scrolled`); toasts sit
+  above the FAB; a sheet with 3+ actions lays them two to a row, unpinned. Today hides the hamper strip until there's
+  something to say. Screenshots: `node test/design.mjs <out> <seed-dir>...` (375 and 390 wide, light and dark).
+  New-tester walkthrough: `FONTS=<dir> node test/walkthrough.mjs <out>` (375x667 iPhone Safari, real Worker, real model, fake
+  camera: invite link, Add a bunch x5, shoes and socks, casual + business, wear, share, profile, friend, closet tools).
 - Every change in the app is a named op (`OPS` in index.html) that is applied locally, queued, then
   re-applied to a fresh copy of the file and written with its sha — keep ops deterministic and replayable.
 - The daily "Morning fit sheet" scheduled task writes today's plan into fit-log.json via tools/rail.py.
