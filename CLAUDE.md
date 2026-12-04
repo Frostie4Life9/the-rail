@@ -118,6 +118,27 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   (`myPalette()`, weights not counts) and the pinned piece (`wardrobe.fav`, op `pinFav`) are pushed by `publishBits()` when
   they change. "Post to my profile" is in the share sheet. Email never appears in any profile response. Tests:
   `node test/social.mjs` (Worker access rules) and `node test/friends.mjs <out>` (two phones in Playwright).
+- Closet insights (since 2026.12.04-n, `insights.js`, `RailInsights`, pure, on the phone, built on the engine): a fit is "good"
+  when its look score (LOOK features only: colour, contrast, statement pieces, dressiness, style rules; no weather, no
+  history) clears `GOOD` (0.5, near the middle of Skyler's closet). `nextBuy()` tries a catalogue of plain basics per style
+  (`CATALOG`; suits are a jacket+trousers pair) and counts new good fits each would add (layers only count combos they turn
+  from clearly bad to clearly good), plus `essentials` (a missing slot, no tie/jacket for business, no belt for dressy styles,
+  no layer at all). `forgotten()` = not worn in 30+ days, only once the log goes back 30 days, new pieces excluded.
+  `pack()` = greedy fewest-pieces-most-fits for a trip's days and weather (weather counts here: a fit must be within 1.2 of
+  the best weather score the closet can do), suits travel as pairs, business packs tailored jackets + a coat when cold,
+  belts per shoe colour, ties; then a day-by-day plan. `costPerWear()` uses `item.price` (optional, set in the piece sheet,
+  saved with `setItem`). `challenge()` picks today's prompt (order fixed by the date) that the closet can meet, with engine
+  fits that meet it; skips live in `rail.chal` (localStorage); a worn fit from it keeps `challenge`. In the app: Closet
+  tools row (Next best buy, Pack a trip, Cost per wear), a Forgotten filter chip, Style it on each piece (Suggest fits with
+  `opts.must`, the engine's "build around this piece"), Today's challenge card. Tests: `node test/insights.mjs [data]`
+  (sample closets in `test/closets/closets.mjs`: business-casual dad, suits-only, smart-casual, starter, bare minimum) and
+  `node test/insights-ui.mjs <data> <out>`.
+- Engine policy features added with the sample closets (all FIXED, none fire on Skyler's casual closet): `suitSplit` (a suit
+  jacket only with its own trousers), `tooFormal` (suits/dress shoes in a casual fit, except church), `capDressy` (no cap
+  with a dressy fit, or in a dressier style with loafers/dress shoes/a blazer), `bootsShorts`, `bootsHot`. Business needs a
+  tailored jacket (`tailored()`: blazer, sport coat, suit jacket), not an overcoat; coats don't count toward a style's
+  dressiness. Business casual allows dress shoes (`shoeHi: 5`). A hoodie or sweater worn over a tee counts toward
+  `topTooWarm` (it used to slip past it on hot days).
 - Every change in the app is a named op (`OPS` in index.html) that is applied locally, queued, then
   re-applied to a fresh copy of the file and written with its sha — keep ops deterministic and replayable.
 - The daily "Morning fit sheet" scheduled task writes today's plan into fit-log.json via tools/rail.py.
