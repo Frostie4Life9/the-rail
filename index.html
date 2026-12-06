@@ -445,6 +445,11 @@ label.f textarea{min-height:60px;resize:vertical}
 .settings summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin-left:auto;transition:transform .2s}
 .settings details[open] summary::after{transform:rotate(-135deg)}
 .gsi{margin-top:16px;min-height:44px}
+.gbtn{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 22px;border-radius:999px;border:1px solid #747775;background:#fff;color:#1f1f1f;font:500 15px/1 "Roboto","Hanken Grotesk",system-ui,sans-serif;cursor:pointer}
+@media (prefers-color-scheme:dark){.gbtn{background:#131314;color:#e3e3e3;border-color:#8e918f}}
+.lnk{background:none;border:0;padding:0;font:inherit;color:var(--sage);text-decoration:underline;cursor:pointer}
+.handoff{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:28px;background:var(--page);color:var(--text)}
+.handoff>div{max-width:340px}.handoff h2{font:800 30px/1.05 var(--display);text-transform:lowercase;margin:0 0 10px}
 .inv-add{display:flex;gap:8px;margin-top:12px}
 .inv-add input{flex:1;min-width:0;min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--raised);color:var(--text);font:inherit;font-size:16px}
 .inv{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
@@ -1141,7 +1146,7 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
 <script src="guess.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.06-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.06-c";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
 // Ties and belts only show up as filters once someone owns one.
 const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
@@ -1187,6 +1192,16 @@ try {
   const fr = (qs.get("friend") || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   if (fr.length === 10) { cfg.friendLink = fr; ls("rail.cfg", cfg); }
   if (qs.has("code") || qs.has("friend")) { qs.delete("code"); qs.delete("friend"); history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs : "") + location.hash); }
+} catch {}
+// Back from full-page Google sign-in (see googleRedirect): the ID token is in the address fragment. Take it out of the
+// address and history at once; finishGoogleReturn() at boot decides what to do with it.
+let gReturn = null;
+try {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.has("state") && (h.has("id_token") || h.has("error"))) {
+    gReturn = {cred: h.get("id_token") || "", state: h.get("state") || "", error: h.get("error") || ""};
+    history.replaceState(null, "", location.pathname + location.search);
+  }
 } catch {}
 const isAccount = () => cfg.mode === "account";
 const isOwnerUser = () => !isAccount() || !!cfg.me?.owner;
@@ -2469,23 +2484,103 @@ function resetLocal() {   // a different person (or storage) on this phone: drop
   try { localStorage.removeItem("rail.batch"); } catch {}
 }
 let gsiLoading = null;
+/* Google sign-in has two ways in. Elsewhere: Google's own button, which signs in in a popup. In an iPhone home-screen app
+   the popup opens in a browser sheet that can't hand the answer back, so there it's a full-page sign-in instead
+   (googleRedirect). Anyone whose popup doesn't work can pick the full-page way too ("Sign in on a full page"). */
+const iosStandalone = () => navigator.standalone === true;   // only iOS Safari's home-screen apps set this
+// Full-page sign-in only works once https://frostie4life9.github.io/the-rail/ is under Authorized redirect URIs on the
+// Google client; until then Google answers redirect_uri_mismatch. Flip to true once it's added (tests turn it on with rail.gfull).
+const G_FULLPAGE = false;
+const fullPageOn = () => G_FULLPAGE || localStorage.getItem("rail.gfull") === "1";
+const G_LOGO = `<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
 function mountGsi() {
   const el = $("#gsi-btn"); if (!el) return;
+  if (iosStandalone() && fullPageOn()) {
+    el.innerHTML = `<button class="gbtn" type="button" data-act="g-redirect">${G_LOGO}<span>Sign in with Google</span></button>`;
+    return;
+  }
+  const alt = () => { if (fullPageOn() && !$("#g-alt")) el.insertAdjacentHTML("afterend", `<p class="fine" id="g-alt">Google button not working? <button class="lnk" type="button" data-act="g-redirect">Sign in on a full page</button></p>`); };
   const go = () => {
     google.accounts.id.initialize({client_id: GCID, callback: onGoogle, auto_select: false, cancel_on_tap_outside: true});
     google.accounts.id.renderButton(el, {theme: matchMedia("(prefers-color-scheme: dark)").matches ? "filled_black" : "outline",
       size: "large", shape: "pill", text: "signin_with", width: Math.min(320, el.clientWidth || 300)});
+    alt();
   };
   if (window.google?.accounts?.id) return go();
   if (!gsiLoading) gsiLoading = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
-  gsiLoading.then(go).catch(() => { gsiLoading = null; const m = $("#acct-msg"); if (m) { m.hidden = false; m.textContent = "Couldn't load Google sign-in. Check your connection and open Settings again."; } });
+  gsiLoading.then(go).catch(() => { gsiLoading = null; const m = $("#acct-msg"); if (m) { m.hidden = false; m.textContent = "Couldn't load Google's sign-in button. Check your connection and open Settings again, or sign in on a full page."; } alt(); });
 }
-async function onGoogle(resp) {
-  const m = $("#acct-msg"), say = t => { if (m) { m.hidden = false; m.textContent = t; } };
+/* Full-page sign-in: OpenID Connect straight to Google, which comes back to this page with an ID token in the address
+   fragment (never sent to any server). state and nonce stay on this phone (rail.gsign) and must match on the way back,
+   so nobody can slip their own sign-in into someone else's app. If the page comes back in a browser whose storage isn't
+   this app's (iOS can do that for home-screen apps), it parks the token at the Worker under the state and the app,
+   which knows the state, claims it (claimHandoff). Needs this page's address under Authorized redirect URIs on the
+   Google client (Google Cloud project "The Rail"). */
+const G_PENDING = "rail.gsign", G_PENDING_MS = 10 * 60 * 1000;
+const gRedirectUri = () => location.origin + location.pathname.replace(/index\.html$/, "");
+const rand = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, "0")).join("");
+function googleRedirect() {
+  cfg.code = ($("#inv-code")?.value || "").trim(); ls("rail.cfg", cfg);
+  const p = {state: rand(24), nonce: rand(16), at: Date.now()};
+  ls(G_PENDING, p);
+  const q = new URLSearchParams({client_id: GCID, redirect_uri: gRedirectUri(), response_type: "id_token", scope: "openid email profile",
+    state: p.state, nonce: p.nonce, prompt: "select_account"});
+  location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + q);
+  claimT = setTimeout(claimHandoff, 3000);   // if iOS keeps this page alive under its browser sheet
+}
+const gPending = () => { const p = ls(G_PENDING); return p && p.state && Date.now() - p.at < G_PENDING_MS ? p : null; };
+function jwtNonce(cred) { try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(cred.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)))).nonce || ""; } catch { return ""; } }
+function acctSay(t) { tab = "settings"; render(); const m = $("#acct-msg"); if (m) { m.hidden = false; m.textContent = t; } }
+async function finishGoogleReturn() {
+  if (!gReturn) return claimHandoff();
+  const r = gReturn; gReturn = null;
+  const p = gPending();
+  if (p && p.state === r.state) {
+    ls(G_PENDING, null);
+    if (r.error) return acctSay(r.error === "access_denied" ? "Sign-in was cancelled. Tap Sign in with Google to try again." : `Google didn't sign you in (${r.error}). Try again.`);
+    if (jwtNonce(r.cred) !== p.nonce) return acctSay("That sign-in didn't match this phone. Tap Sign in with Google to try again.");
+    tab = "settings"; render();
+    return signInWith(r.cred);
+  }
+  // Not started here: this is the browser sheet an iPhone home-screen app opened, or a stale address. Hand the token to
+  // the app through the Worker and tell the person to go back.
+  if (r.error || !r.cred) return acctSay("Sign-in didn't finish. Go back to The Rail and try again.");
+  let ok = false;
+  try { await API.json("/auth/handoff", "POST", {k: r.state, credential: r.cred}); ok = true; } catch {}
+  handoffNote(ok);
+}
+function handoffNote(ok) {
+  const d = document.createElement("div"); d.className = "handoff"; d.setAttribute("role", "alertdialog"); d.setAttribute("aria-labelledby", "ho-h");
+  d.innerHTML = ok ? `<div><h2 id="ho-h">Almost there</h2><p>Google signed you in. Go back to The Rail on your home screen (tap <b>Done</b> at the top if you see it) and it'll finish signing you in.</p></div>`
+    : `<div><h2 id="ho-h">Sign-in didn't finish</h2><p>Tap <b>Done</b> at the top to go back to The Rail, then tap Sign in with Google again.</p></div>`;
+  document.body.appendChild(d);
+}
+// The home-screen app's side of the hand-off: while a full-page sign-in it started is open, look for the token whenever
+// the app comes back to the front, and every few seconds for a couple of minutes.
+let claimT = 0, claiming = false;
+async function claimHandoff() {
+  clearTimeout(claimT);
+  const p = gPending(); if (!p || claiming || cfg.session) return;
+  claiming = true;
   try {
-    const code = ($("#inv-code")?.value || "").trim();
+    const j = await API.json("/auth/handoff/claim", "POST", {k: p.state});
+    ls(G_PENDING, null);
+    if (jwtNonce(j.credential) !== p.nonce) return acctSay("That sign-in didn't match this phone. Tap Sign in with Google to try again.");
+    tab = "settings"; render();
+    return signInWith(j.credential);
+  } catch (e) {
+    if (e.status === 404 && !document.hidden) claimT = setTimeout(claimHandoff, 2500);
+  } finally { claiming = false; }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) claimHandoff(); });
+addEventListener("pageshow", () => claimHandoff());
+function onGoogle(resp) { return signInWith(resp.credential); }
+async function signInWith(credential) {
+  const say = t => { const m = $("#acct-msg"); if (m) { m.hidden = false; m.textContent = t; } };
+  try {
+    const code = ($("#inv-code")?.value || cfg.code || "").trim();
     cfg.code = code; ls("rail.cfg", cfg);
-    const j = await API.json("/auth/google", "POST", {credential: resp.credential, ...(code ? {code} : {})});
+    const j = await API.json("/auth/google", "POST", {credential, ...(code ? {code} : {})});
     delete cfg.code; ls("rail.cfg", cfg);
     if (j.me.owner && j.me.storage === "account" && !isAccount() && cfg.token) {
       // Owner on the GitHub token: hand that token to the Worker so his repo comes through sign-in from now on.
@@ -3748,6 +3843,7 @@ document.addEventListener("click", async e => {
   if (act === "item") return itemSheet(a.dataset.code);
   if (act === "add-item") return addItemSheet();
   if (act === "add-bunch") return batchStart();
+  if (act === "g-redirect") return googleRedirect();
   if (act === "batch-review") return BT.shots.length ? batchReview() : render();
   if (act === "signout") {
     if (queue.length && isAccount()) return toast(`${queue.length} change(s) haven't synced yet. Get online first.`);
@@ -3874,6 +3970,7 @@ if (configured()) (queue.length ? flush() : pull().then(() => { online = true; r
 // Account tokens last 30 days; every visit swaps in a fresh one (and picks up name or owner changes).
 if (cfg.session) API.json("/me").then(j => { Object.assign(cfg, {session: j.token, me: j.me}); ls("rail.cfg", cfg); }).catch(e => { if (e.status === 401) render(); });
 if (socialOn()) loadSocial();
+finishGoogleReturn();
 </script>
 <!-- ===== New-version bar (same idea as Kitchen, Grocery, Protocol) =====
      Shortly after load, whenever you come back to the app, and every 10 min while it's open,

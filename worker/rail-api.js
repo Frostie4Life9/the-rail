@@ -23,6 +23,8 @@
    Routes (all JSON unless noted; Authorization: Bearer <token> on everything except /health and /auth/google):
      GET    /health                       -> {ok, accounts}
      POST   /auth/google {credential, code?} -> {token, me}     403 {error:'not invited'} / {error:'bad code'}; 503 when full
+     POST   /auth/handoff {k, credential} -> {ok}   full-page Google sign-in that came back in another browser (iPhone home-screen app):
+     POST   /auth/handoff/claim {k}         -> {credential} once, or 404   the app that started it picks the credential up here
      GET    /me                           -> {me, token}
      DELETE /me                           deletes the account, its files and photos
      GET    /export                       -> {files:{path: json}, photos:[path]}
@@ -118,6 +120,7 @@ async function init(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, label TEXT NOT NULL, max INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL, off INTEGER NOT NULL DEFAULT 0)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS joins (uid TEXT PRIMARY KEY, code TEXT NOT NULL, at INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS backup_blobs (k TEXT PRIMARY KEY, sha TEXT NOT NULL, at INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS handoffs (k TEXT PRIMARY KEY, cred TEXT NOT NULL, exp INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, email TEXT, kind TEXT NOT NULL, text TEXT NOT NULL, ctx TEXT NOT NULL, at INTEGER NOT NULL)'),
     ...SOCIAL_TABLES.map(t => env.DB.prepare(t))
   ]);
@@ -135,6 +138,8 @@ async function route(request, env) {
   }
 
   if (p === '/auth/google' && M === 'POST') return signIn(request, env);
+  if (p === '/auth/handoff' && M === 'POST') return handoffPut(request, env);
+  if (p === '/auth/handoff/claim' && M === 'POST') return handoffClaim(request, env);
 
   const me = await who(request, env);
   if (!me) return json({ error: 'sign in again' }, 401);
@@ -437,6 +442,42 @@ async function signIn(request, env) {
   u.gh = u.owner && !!(await ghToken(env));
   try { await ensureProfile(env, u, pay.picture); } catch (e) { console.error('rail-api profile', e && e.message); }   // a profile problem never blocks sign-in
   return json({ token: await makeToken(env, u.uid), me: meOut(u, env) });
+}
+/* Full-page Google sign-in from an iPhone home-screen app. The app sends the person to Google with a random state
+   (kept on the phone) and Google sends them back to the app's page with an ID token in the address. iOS may open that
+   page in a browser sheet whose storage isn't the app's, so that page parks the token here under the state, and the app
+   (which still has the state) claims it once. Only a token Google signed for this app is parked; it's kept 10 minutes,
+   hashed key, single use. The token alone signs in nobody: the app still posts it to /auth/google with its invite code. */
+const HANDOFF_MS = 10 * 60 * 1000;
+const handoffKey = async k => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('handoff:' + k)))].map(b => b.toString(16).padStart(2, '0')).join('');
+const okState = k => typeof k === 'string' && /^[A-Za-z0-9_-]{32,128}$/.test(k);
+async function handoffPut(request, env) {
+  const ip = request.headers.get('cf-connecting-ip') || 'x';
+  if (!(await limit(env, 'ho:' + ip, 30, 3600))) return json({ error: 'too many sign-ins, try again later' }, 429);
+  const { j, err } = await body(request, 8192); if (err) return err;
+  if (!okState(j.k)) return json({ error: 'bad state' }, 400);
+  let pay;
+  try { pay = await googleVerify(env, j.credential); } catch (e) { return json({ error: "couldn't reach Google, try again" }, 502); }
+  if (!pay) return json({ error: 'Google sign-in was not accepted' }, 401);
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM handoffs WHERE exp < ?1').bind(now),
+    // first one wins: a second page load with the same state can't swap in another token
+    env.DB.prepare('INSERT OR IGNORE INTO handoffs (k, cred, exp) VALUES (?1, ?2, ?3)').bind(await handoffKey(j.k), String(j.credential), now + HANDOFF_MS)
+  ]);
+  return json({ ok: true });
+}
+async function handoffClaim(request, env) {
+  const ip = request.headers.get('cf-connecting-ip') || 'x';
+  if (!(await limit(env, 'hc:' + ip, 300, 3600))) return json({ error: 'too many tries, try again later' }, 429);
+  const { j, err } = await body(request, 1024); if (err) return err;
+  if (!okState(j.k)) return json({ error: 'bad state' }, 400);
+  const k = await handoffKey(j.k);
+  const row = await env.DB.prepare('SELECT cred, exp FROM handoffs WHERE k = ?1').bind(k).first();
+  if (!row) return json({ error: 'not yet' }, 404);
+  await env.DB.prepare('DELETE FROM handoffs WHERE k = ?1').bind(k).run();
+  if (row.exp < Date.now()) return json({ error: 'not yet' }, 404);
+  return json({ credential: row.cred });
 }
 const isOwner = (env, email) => !!email && cleanEmail(env.OWNER_EMAIL) === cleanEmail(email);
 const meOut = (u, env) => ({ name: u.name, email: u.email, owner: !!u.owner, storage: u.gh ? 'github' : 'account' });
