@@ -258,6 +258,31 @@ ok(await sign3(CID) === 200, 'old Google client still signs in during the switch
 ok(await sign3('someone-else.apps.googleusercontent.com') === 401, 'unlisted Google client refused');
 await mf3.dispose();
 
+// full-page sign-in hand-off (iPhone home-screen app): park a Google token under a state, claim it once
+const HST = 'a'.repeat(48);
+r = await call('POST', '/auth/handoff', { body: { k: 'short', credential: await gtoken({ sub: 'h1', email: 'h@example.com' }) } });
+ok(r.s === 400, 'hand-off: a short state is refused');
+r = await call('POST', '/auth/handoff', { body: { k: HST, credential: await gtoken({ sub: 'h1', email: 'h@example.com' }, { aud: 'someone-else' }) } });
+ok(r.s === 401, 'hand-off: a token for another app is refused');
+r = await call('POST', '/auth/handoff/claim', { body: { k: HST } });
+ok(r.s === 404, 'hand-off: nothing to claim yet');
+const HT = await gtoken({ sub: 'h1', email: 'h@example.com' });
+r = await call('POST', '/auth/handoff', { body: { k: HST, credential: HT } });
+ok(r.s === 200, 'hand-off: a real token is parked');
+r = await call('POST', '/auth/handoff', { body: { k: HST, credential: await gtoken({ sub: 'evil', email: 'evil@example.com' }) } });
+const hrow = await (await mf.getD1Database('DB')).prepare('SELECT k, cred FROM handoffs').all();
+ok(hrow.results.length === 1 && !hrow.results[0].k.includes('aaaa'), 'hand-off: first token wins, key stored hashed');
+r = await call('POST', '/auth/handoff/claim', { body: { k: 'b'.repeat(48) } });
+ok(r.s === 404, 'hand-off: another state gets nothing');
+r = await call('POST', '/auth/handoff/claim', { body: { k: HST } });
+ok(r.s === 200 && r.j.credential === HT, 'hand-off: claimed with the right state');
+r = await call('POST', '/auth/handoff/claim', { body: { k: HST } });
+ok(r.s === 404, 'hand-off: single use');
+await (await mf.getD1Database('DB')).prepare('INSERT INTO handoffs (k, cred, exp) VALUES (?1, ?2, ?3)').bind(
+  [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('handoff:' + 'c'.repeat(48))))].map(b => b.toString(16).padStart(2, '0')).join(''), HT, Date.now() - 1).run();
+r = await call('POST', '/auth/handoff/claim', { body: { k: 'c'.repeat(48) } });
+ok(r.s === 404, 'hand-off: expired token not handed out');
+
 r = await call('DELETE', '/owner/github', { token: OT });
 r = await call('GET', '/me', { token: OT });
 ok(r.j.me.storage === 'account', 'owner can disconnect the repo');

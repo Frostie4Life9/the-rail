@@ -42,6 +42,14 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
     then one orphan commit per night on `backup-<weekday>` (7 restore points, no history; main untouched). Owner sees
     "Last backup" in Settings → Invite codes. Restore: `node worker/restore.mjs <checkout> <out>` → SQL files for
     `wrangler d1 execute rail --remote --file`. Test: `node test/backup.mjs` (backup + restore, byte-for-byte).
+    Two ways to sign in with Google (since 2026.12.06-a): in a browser, Google's own popup button (GIS, `mountGsi()`); in an
+    iPhone home-screen app (`navigator.standalone`), where the popup opens in a sheet that can't answer back, a full-page
+    OpenID Connect sign-in (`googleRedirect()`: response_type=id_token, state + nonce kept in `rail.gsign`, back to this page
+    with the token in the fragment; `finishGoogleReturn()` at boot checks state and nonce). Browsers also get a "Sign in on a
+    full page" link. If iOS brings Google's answer back in a browser sheet with its own storage, that page parks the token at
+    `POST /auth/handoff` (hashed state, 10 min, first wins, single use) and the app claims it (`claimHandoff()`, on
+    visibilitychange/pageshow and every 2.5 s). Requires `https://frostie4life9.github.io/the-rail/` under Authorized
+    redirect URIs on the Google client. Test: `node test/signin-redirect.mjs <out>`.
   - **GitHub token** (the owner's original path, under "Owner: connect with a GitHub token" in Settings): a fine-grained
     token on the device, straight to `the-rail-data` (wardrobe.json, fit-log.json, laundry.json, photos/, tools/rail.py).
 - The GitHub-token form in Settings only shows when the phone already has a token, or with `#owner` on the address
