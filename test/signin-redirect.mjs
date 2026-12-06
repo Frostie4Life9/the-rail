@@ -47,9 +47,10 @@ const check = (c, m) => { if (!c) { console.error("FAIL:", m); fail++; } else co
 const browser = await chromium.launch();
 /* who: the Google account the fake Google signs in. google: "answer" (redirect back with a token), "hold" (the app's page
    stays put, like iOS opening Google in a sheet over it), "cancel", or "wrong-nonce". */
-async function phone({ who, standalone = true, google = "answer", at = "" }) {
+async function phone({ who, standalone = true, google = "answer", at = "", flag = true }) {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, deviceScaleFactor: 1, serviceWorkers: "block", hasTouch: true, isMobile: true,
     userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148" });
+  if (flag) await ctx.addInitScript(() => localStorage.setItem("rail.gfull", "1"));
   if (standalone) await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, "standalone", { get: () => true }));
   const seen = { gsi: 0, auth: [] };
   await ctx.route("https://accounts.google.com/gsi/client", r => { seen.gsi++; r.fulfill({ contentType: "text/javascript", body: `
@@ -178,6 +179,16 @@ check(await A.page.isVisible("#g-alt >> text=Sign in on a full page"), "browser:
 await A.page.screenshot({ path: path.join(outDir, "4-browser-signin.png") });
 await A.page.click("#g-alt button");
 check(await signedIn(A.page), "browser: full-page fallback signs in");
+await A.ctx.close();
+
+// 6. Until the redirect address is registered with Google (G_FULLPAGE off), nothing changes: popup button everywhere, no fallback link
+A = await phone({ who: OWNER, flag: false });
+await A.page.waitForSelector("#fake-google");
+check(A.seen.gsi === 1 && !(await A.page.$(".gbtn")) && !(await A.page.$("#g-alt")), "switch off: home-screen app keeps Google's popup button, no full-page sign-in");
+await A.ctx.close();
+A = await phone({ who: OWNER, flag: false, standalone: false });
+await A.page.waitForSelector("#fake-google");
+check(!(await A.page.$("#g-alt")), "switch off: browser has no fallback link");
 await A.ctx.close();
 
 // dark mode look of the home-screen button

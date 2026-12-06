@@ -49,7 +49,7 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
     full page" link. If iOS brings Google's answer back in a browser sheet with its own storage, that page parks the token at
     `POST /auth/handoff` (hashed state, 10 min, first wins, single use) and the app claims it (`claimHandoff()`, on
     visibilitychange/pageshow and every 2.5 s). Requires `https://frostie4life9.github.io/the-rail/` under Authorized
-    redirect URIs on the Google client. Test: `node test/signin-redirect.mjs <out>`.
+    redirect URIs on the Google client; it's off (`G_FULLPAGE = false`, the popup everywhere as before) until that's added. Test: `node test/signin-redirect.mjs <out>`.
   - **GitHub token** (the owner's original path, under "Owner: connect with a GitHub token" in Settings): a fine-grained
     token on the device, straight to `the-rail-data` (wardrobe.json, fit-log.json, laundry.json, photos/, tools/rail.py).
 - The GitHub-token form in Settings only shows when the phone already has a token, or with `#owner` on the address
