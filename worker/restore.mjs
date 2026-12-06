@@ -8,6 +8,8 @@
 // profiles, friend_reqs, friends, blocks, shares, files, photos), so the database ends up exactly as it was that night. kv (the sealed GitHub token: the owner signs in
 // once with the token form again), rl and backup_blobs are not in the backup and are left alone, except backup_blobs is
 // cleared so the next night re-checks every photo. Try it on a scratch database first: --database-name of a copy.
+// Photos come back inline in D1 (bytes in the row), whether they were in D1 or R2 that night; the Worker reads both, and the
+// nightly move takes them back to R2 once the backup has them again. The R2 bucket itself is left alone.
 import fs from "node:fs";
 import path from "node:path";
 

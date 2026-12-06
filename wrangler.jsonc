@@ -8,6 +8,11 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "rail", "database_id": "821def7a-20ee-486c-af6a-ae1cdfe2f67f" }
   ],
+  // Photo bytes (see "photo storage" in rail-api.js). The bucket must exist before this deploys: create it with
+  // `npx wrangler r2 bucket create rail-photos` or in the dashboard (R2 > Create bucket). Remove this block to go back to D1 only.
+  "r2_buckets": [
+    { "binding": "PHOTOS", "bucket_name": "rail-photos" }
+  ],
   "vars": {
     // Public Google OAuth client IDs, comma-separated. Not secrets. The first is The Rail's own client (Google Cloud project
     // "The Rail") and must match GCID in index.html. The second is Playback's, which Rail used before Dec 2026; it's kept only
