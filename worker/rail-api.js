@@ -12,6 +12,8 @@
 
    Where data lives:
      - friends: D1 (files + photos tables). A photo is a compressed JPEG of about 100-400 KB, or a cut-out PNG/WebP.
+       Once the PHOTOS R2 bucket is bound, new photos' bytes go to R2 and D1 keeps only the row (bytes empty); older
+       photos move over a few a night, each only after the nightly backup holds a verified copy. See "photo storage".
      - the owner: once the Worker has a GitHub token for OWNER_REPO, the owner's files are passed straight through to
        that private repo, so the morning fit-sheet task (which works on that repo) keeps working. The token comes from
        the GH_TOKEN secret, or — the usual way — the owner's phone hands over the token it already uses (POST
@@ -41,8 +43,9 @@
      DELETE /reports?id=                  owner: clears one (no id: clears all)
      /profile, /friends, /u/<handle>, /shares   profiles and friends: see "profiles and friends" near the end
 
-   Variables: GOOGLE_CLIENT_ID (comma list: the app's current client first; older ones keep working during a switch), OWNER_EMAIL, OWNER_REPO, ALLOW_ORIGINS (comma list), MAX_ACCOUNTS, PHOTO_MB_TOTAL. Secrets: SECRET, GH_TOKEN (optional).
-   Binding: DB (D1). */
+   Variables: GOOGLE_CLIENT_ID (comma list: the app's current client first; older ones keep working during a switch), OWNER_EMAIL, OWNER_REPO, ALLOW_ORIGINS (comma list), MAX_ACCOUNTS, PHOTO_MB_TOTAL,
+   PHOTO_R2_GB, PHOTO_STORE (r2 | d1), PHOTO_MIGRATE (on | off | back). Secrets: SECRET, GH_TOKEN (optional).
+   Bindings: DB (D1), PHOTOS (R2, optional: without it every photo stays in D1, as before). */
 
 const FILES = ['wardrobe.json', 'fit-log.json', 'laundry.json'];
 const PHOTO_RE = /^photos\/(items|worn)\/[A-Za-z0-9._-]{1,80}\.(jpg|png|webp)$/;
@@ -60,8 +63,10 @@ const FILE_MAX = 1500 * 1024;          // decoded JSON text per file
 const PHOTO_MAX = 1200 * 1024;         // decoded image bytes
 const PHOTOS_PER_USER = 600;           // a big closet with a cut-out + original each, plus mirror pics
 const USER_PHOTO_MB = 80;              // per person
-// D1's free plan caps one database at 500 MB, and photos live in it. Stop new photos well before that.
+// D1's free plan caps one database at 500 MB. Photos kept in D1 stop well before that.
 const photoCapMb = env => Number(env.PHOTO_MB_TOTAL) || 400;
+// R2's free plan includes 10 GB-month of storage; past it Cloudflare bills, it doesn't refuse. So stop at 9 GB.
+const r2CapMb = env => (Number(env.PHOTO_R2_GB) || 9) * 1024;
 const maxAccounts = env => Number(env.MAX_ACCOUNTS) || 60;
 const CODE_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 const cleanCode = s => { s = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return s.length === 8 ? s.slice(0, 4) + '-' + s.slice(4) : ''; };
@@ -71,7 +76,14 @@ const TOKEN_DAYS = 30;
 let ready = false, gKeys = null, gKeysAt = 0;
 
 export default {
-  async scheduled(event, env) { try { const r = await backupStep(env, new Date(event.scheduledTime || Date.now())); console.log('rail-api backup', JSON.stringify(r)); } catch (e) { console.error('rail-api backup', e && e.stack || e); } },
+  async scheduled(event, env) {
+    let r = null;
+    try { r = await backupStep(env, new Date(event.scheduledTime || Date.now())); console.log('rail-api backup', JSON.stringify(r)); } catch (e) { console.error('rail-api backup', e && e.stack || e); }
+    // once tonight's backup is written, the rest of the night's runs move older photos from D1 to R2 (see photoMoveStep)
+    if (r && r.ok && (r.done || r.snapshot) && env.PHOTOS) {
+      try { console.log('rail-api photo move', JSON.stringify(await photoMoveStep(env))); } catch (e) { console.error('rail-api photo move', e && e.stack || e); }
+    }
+  },
   async fetch(request, env) {
     const cors = corsHeaders(request, env);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
@@ -122,7 +134,7 @@ async function route(request, env) {
 
   if (p === '/health' || p === '/') {
     const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first();
-    return json({ ok: true, app: 'rail-api', accounts: n ? n.n : 0, signin: !!(env.GOOGLE_CLIENT_ID && env.SECRET), owner_repo: !!(await ghToken(env)) });
+    return json({ ok: true, app: 'rail-api', accounts: n ? n.n : 0, signin: !!(env.GOOGLE_CLIENT_ID && env.SECRET), owner_repo: !!(await ghToken(env)), photos: r2Writes(env) ? 'r2' : 'd1' });
   }
 
   if (p === '/auth/google' && M === 'POST') return signIn(request, env);
@@ -147,6 +159,7 @@ async function route(request, env) {
         env.DB.prepare('DELETE FROM users WHERE uid = ?1').bind(me.uid),
         ...socialDeleteSteps(env, me.uid)
       ]);
+      await photoDropAll(env, me.uid);
       return json({ ok: true });
     }
     return json({ error: 'method not allowed' }, 405);
@@ -189,6 +202,13 @@ async function route(request, env) {
     await env.DB.prepare("INSERT OR REPLACE INTO kv (k, v, at) VALUES ('gh_token', ?1, ?2)").bind(await seal(env, token), Date.now()).run();
     ghCache = null;
     return json({ ok: true, me: meOut({ ...me, gh: true }, env) });
+  }
+
+  if (p === '/owner/photos/move' && M === 'POST') {
+    // owner: run one step of the D1 -> R2 photo move now instead of waiting for the night (same safety checks)
+    if (!me.owner) return json({ error: 'owner only' }, 403);
+    if (!(await limit(env, 'move:' + me.uid, 60, 3600))) return json({ error: 'too many tries' }, 429);
+    return json(await photoMoveStep(env));
   }
 
   if (p === '/invites') {
@@ -279,10 +299,15 @@ async function route(request, env) {
 
 async function usage(env) {
   const a = await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first();
-  const b = await env.DB.prepare('SELECT COALESCE(SUM(size), 0) AS s FROM photos').first();
-  const k = await env.DB.prepare("SELECT v FROM kv WHERE k = 'backup_last'").first();
-  let backup = null; try { backup = k ? JSON.parse(k.v) : null; } catch {}
-  return { accounts: a ? a.n : 0, max_accounts: maxAccounts(env), photo_mb: Math.round((b ? b.s : 0) / 1048576), photo_mb_cap: photoCapMb(env), backup };
+  const t = await photoTotals(env);
+  const k = await env.DB.prepare("SELECT k, v FROM kv WHERE k IN ('backup_last', 'photo_move')").all();
+  const kv = {}; for (const r of k.results || []) { try { kv[r.k] = JSON.parse(r.v); } catch {} }
+  const r2 = r2Writes(env), mb = n => Math.round(n / 1048576);
+  return { accounts: a ? a.n : 0, max_accounts: maxAccounts(env),
+    // photo_mb / photo_mb_cap are for the store new photos go to; the rest says where everything is
+    photo_mb: mb(r2 ? t.r2 : t.d1), photo_mb_cap: r2 ? r2CapMb(env) : photoCapMb(env),
+    photo_store: r2 ? 'r2' : 'd1', photo_d1_mb: mb(t.d1), photo_r2_mb: mb(t.r2), photos_in_d1: t.d1n, photo_move: kv.photo_move || null,
+    backup: kv.backup_last || null };
 }
 
 /* ---------------- nightly backup ----------------
@@ -324,7 +349,7 @@ async function backupStep(env, now = new Date(), { force = false } = {}) {
     if (sent >= BACKUP_MAX || (sent && bytes + t.size > BACKUP_BYTES)) break;
     let content;
     if (t.kind === 'f') { const r = await env.DB.prepare('SELECT body FROM files WHERE uid = ?1 AND path = ?2').bind(t.uid, t.path).first(); if (!r) continue; content = toB64(new TextEncoder().encode(r.body)); }
-    else { const r = await env.DB.prepare('SELECT bytes FROM photos WHERE uid = ?1 AND path = ?2').bind(t.uid, t.path).first(); if (!r) continue; content = toB64(new Uint8Array(r.bytes)); }
+    else { const b = await photoBytes(env, t.uid, t.path); if (!b) continue; content = toB64(b); }
     const blob = await ghJson(await ghGit(env, token, 'blobs', 'POST', { content, encoding: 'base64' }), 'blob');
     const k = t.kind === 'f' ? `f:${t.uid}:${t.path}:${t.sha}` : `p:${t.uid}:${t.path}`;
     await env.DB.prepare('INSERT OR REPLACE INTO backup_blobs (k, sha, at) VALUES (?1, ?2, ?3)').bind(k, blob.sha, Date.now()).run();
@@ -570,9 +595,7 @@ async function putFile(request, env, me, path) {
   return json({ sha });
 }
 async function getPhoto(env, me, path) {
-  const r = await env.DB.prepare('SELECT bytes FROM photos WHERE uid = ?1 AND path = ?2').bind(me.uid, path).first();
-  if (!r) return json({ error: 'not found' }, 404);
-  return new Response(new Uint8Array(r.bytes), { headers: { 'content-type': typeOf(path), 'cache-control': 'private, max-age=31536000, immutable' } });
+  return photoResponse(env, me.uid, path, 'private, max-age=31536000, immutable');
 }
 async function putPhoto(request, env, me, path) {
   const { j, err } = await body(request, Math.ceil(PHOTO_MAX * 4 / 3) + 4096); if (err) return err;
@@ -581,11 +604,133 @@ async function putPhoto(request, env, me, path) {
   if (!magicOk(path, bytes)) return json({ error: 'photo bytes do not match its name (.jpg, .png or .webp)' }, 400);
   const n = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS s FROM photos WHERE uid = ?1').bind(me.uid).first();
   if (n && (n.n >= PHOTOS_PER_USER || n.s + bytes.length > USER_PHOTO_MB * 1048576)) return json({ error: "You've reached the photo limit for your account" }, 507);
-  const all = await env.DB.prepare('SELECT COALESCE(SUM(size), 0) AS s FROM photos').first();
-  if (all && all.s + bytes.length > photoCapMb(env) * 1048576) { console.error('rail-api photo storage full'); return json({ error: 'The Rail is out of photo space for now. Your piece is saved without the photo' }, 507); }
-  try { await env.DB.prepare('INSERT INTO photos (uid, path, bytes, size, at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(me.uid, path, bytes, bytes.length, Date.now()).run(); }
+  // photos never change once up; checking first also keeps a repeat upload from overwriting the R2 copy
+  if (await env.DB.prepare('SELECT 1 AS x FROM photos WHERE uid = ?1 AND path = ?2').bind(me.uid, path).first()) return json({ error: 'already uploaded' }, 422);
+  const r2 = r2Writes(env), t = await photoTotals(env);
+  if ((r2 ? t.r2 : t.d1) + bytes.length > (r2 ? r2CapMb(env) : photoCapMb(env)) * 1048576) { console.error('rail-api photo storage full', r2 ? 'r2' : 'd1'); return json({ error: 'The Rail is out of photo space for now. Your piece is saved without the photo' }, 507); }
+  try { await (await photoInsert(env, me.uid, path, bytes)).run(); }
   catch { return json({ error: 'already uploaded' }, 422); }
   return json({ sha: await shaOf(bytes) });
+}
+
+/* ---------------- photo storage: D1, or R2 once the PHOTOS bucket is bound ----------------
+   Every photo has a row in D1's photos table (uid, path, size, at), which is what counts, lists, backs up and checks
+   access. Where the bytes are is the row's `bytes`: the image itself (D1, as it always was), or empty (R2, under the key
+   <uid>/<path>). Reads look at the row first, so old D1 photos and new R2 photos work side by side, and a database put
+   back from a backup (bytes inline again) works too.
+
+   Switches (wrangler vars, all optional):
+     PHOTO_STORE   r2 (default once PHOTOS is bound) or d1: where new photos go. d1 is the rollback.
+     PHOTO_MIGRATE on (default): the cron moves older D1 photos to R2 after each night's backup; off: leave them;
+                   back: move R2 photos back into D1 (R2 copies are kept), for a full rollback before unbinding.
+     PHOTO_R2_GB   9 (default): stop new R2 photos here, under the free plan's 10 GB.
+   Without the PHOTOS binding nothing here touches R2 and the Worker behaves exactly as before.
+
+   The move never loses a photo: a D1 copy is emptied only when (1) the nightly backup has the photo and its git blob id
+   matches these exact bytes, (2) R2 accepted the upload with a matching SHA-1 and (3) reading it back from R2 gives the
+   same bytes; the emptying UPDATE also checks the D1 bytes didn't change in between. */
+const MOVE_MAX = 5, MOVE_BYTES = 3000000;   // per run, like the backup: well inside the free plan's CPU and request limits
+const r2Writes = env => !!env.PHOTOS && String(env.PHOTO_STORE || 'r2').trim() !== 'd1';
+const r2Key = (uid, path) => uid + '/' + path;
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const sha1Hex = async b => hex(await crypto.subtle.digest('SHA-1', b));
+const gitBlobSha = async b => { const h = new TextEncoder().encode(`blob ${b.length}\0`), all = new Uint8Array(h.length + b.length); all.set(h); all.set(b, h.length); return sha1Hex(all); };
+const sameBytes = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+
+async function photoTotals(env) {
+  const r = await env.DB.prepare('SELECT COALESCE(SUM(CASE WHEN length(bytes) > 0 THEN size ELSE 0 END), 0) AS d1, COALESCE(SUM(CASE WHEN length(bytes) = 0 THEN size ELSE 0 END), 0) AS r2, COALESCE(SUM(CASE WHEN length(bytes) > 0 THEN 1 ELSE 0 END), 0) AS d1n, COUNT(*) AS n FROM photos').first();
+  return r || { d1: 0, r2: 0, d1n: 0, n: 0 };
+}
+/* one photo's bytes wherever they are, or null */
+async function photoBytes(env, uid, path) {
+  const r = await env.DB.prepare('SELECT length(bytes) AS len, bytes FROM photos WHERE uid = ?1 AND path = ?2').bind(uid, path).first();
+  if (!r) return null;
+  if (r.len > 0) return new Uint8Array(r.bytes);
+  if (!env.PHOTOS) { console.error('rail-api photo is in R2 but PHOTOS is not bound', uid, path); return null; }
+  const o = await env.PHOTOS.get(r2Key(uid, path));
+  if (!o) { console.error('rail-api photo missing from R2', uid, path); return null; }
+  return new Uint8Array(await o.arrayBuffer());
+}
+async function photoResponse(env, uid, path, cache) {
+  const b = await photoBytes(env, uid, path);
+  return b ? new Response(b, { headers: { 'content-type': typeOf(path), 'cache-control': cache } }) : json({ error: 'not found' }, 404);
+}
+/* store a new photo's bytes and return the D1 statement that records it (the caller runs it, alone or in a batch).
+   With R2 the bytes go up first, so a row never points at an object that isn't there. */
+async function photoInsert(env, uid, path, bytes) {
+  if (!r2Writes(env)) return env.DB.prepare('INSERT INTO photos (uid, path, bytes, size, at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(uid, path, bytes, bytes.length, Date.now());
+  await env.PHOTOS.put(r2Key(uid, path), bytes, { httpMetadata: { contentType: typeOf(path) }, sha1: await sha1Hex(bytes) });
+  return env.DB.prepare('INSERT INTO photos (uid, path, bytes, size, at) VALUES (?1, ?2, zeroblob(0), ?3, ?4)').bind(uid, path, bytes.length, Date.now());
+}
+const avatarPaths = async (env, uid) => ((await env.DB.prepare("SELECT path FROM photos WHERE uid = ?1 AND path LIKE 'photos/profile/%'").bind(uid).all()).results || []).map(r => r.path);
+/* after rows are deleted: drop their R2 copies (if any). A miss here only leaves an orphan object, never a broken row. */
+async function photoDrop(env, uid, paths) {
+  if (!env.PHOTOS || !paths.length) return;
+  try { await env.PHOTOS.delete(paths.map(p => r2Key(uid, p))); } catch (e) { console.error('rail-api R2 delete', e && e.stack || e); }
+}
+async function photoDropAll(env, uid) {
+  if (!env.PHOTOS) return;
+  try {
+    let cursor;
+    do {
+      const l = await env.PHOTOS.list({ prefix: uid + '/', cursor, limit: 1000 });
+      if (l.objects.length) await env.PHOTOS.delete(l.objects.map(o => o.key));
+      cursor = l.truncated ? l.cursor : undefined;
+    } while (cursor);
+  } catch (e) { console.error('rail-api R2 delete account', e && e.stack || e); }
+}
+
+/* one step of the move between D1 and R2 (cron, after the night's backup; or the owner's POST /owner/photos/move) */
+async function photoMoveStep(env) {
+  await init(env);
+  if (!env.PHOTOS) return { ok: false, why: 'no PHOTOS bucket' };
+  const mode = String(env.PHOTO_MIGRATE || 'on').trim();
+  if (mode === 'off') return { ok: true, why: 'PHOTO_MIGRATE is off' };
+  const out = mode === 'back' ? await photoMoveBack(env) : r2Writes(env) ? await photoMoveOut(env) : { ok: true, why: 'PHOTO_STORE is d1' };
+  if (out.ok && out.why === undefined) {
+    const t = await photoTotals(env);
+    Object.assign(out, { left_in_d1: t.d1n, in_r2: t.n - t.d1n });
+    await env.DB.prepare("INSERT OR REPLACE INTO kv (k, v, at) VALUES ('photo_move', ?1, ?2)").bind(JSON.stringify({ at: Date.now(), ...out }), Date.now()).run();
+  }
+  return out;
+}
+async function photoMoveOut(env) {
+  // only photos the backup already holds; the oldest first
+  const rows = (await env.DB.prepare("SELECT p.uid, p.path, p.size, b.sha AS blob FROM photos p JOIN backup_blobs b ON b.k = 'p:' || p.uid || ':' || p.path WHERE length(p.bytes) > 0 ORDER BY p.at LIMIT 20").all()).results || [];
+  let moved = 0, bytes = 0; const skipped = [];
+  for (const row of rows) {
+    if (moved >= MOVE_MAX || (moved && bytes + row.size > MOVE_BYTES)) break;
+    const b = await photoBytes(env, row.uid, row.path);
+    if (!b || !b.length) continue;
+    // (1) the backup's copy is these exact bytes
+    if (await gitBlobSha(b) !== row.blob) { skipped.push(row.path + ': backup differs'); continue; }
+    // (2) R2 checks the SHA-1 on arrival, (3) and we read it back
+    const key = r2Key(row.uid, row.path);
+    await env.PHOTOS.put(key, b, { httpMetadata: { contentType: typeOf(row.path) }, sha1: await sha1Hex(b) });
+    const o = await env.PHOTOS.get(key);
+    if (!o || !sameBytes(new Uint8Array(await o.arrayBuffer()), b)) { skipped.push(row.path + ': R2 read-back differs'); continue; }
+    const u = await env.DB.prepare('UPDATE photos SET bytes = zeroblob(0) WHERE uid = ?1 AND path = ?2 AND bytes = ?3').bind(row.uid, row.path, b).run();
+    if (u.meta && u.meta.changes === 1) { moved++; bytes += b.length; }
+  }
+  if (skipped.length) console.error('rail-api photo move skipped', JSON.stringify(skipped));
+  return { ok: true, dir: 'to r2', moved, skipped: skipped.length };
+}
+async function photoMoveBack(env) {
+  const rows = (await env.DB.prepare('SELECT uid, path, size FROM photos WHERE length(bytes) = 0 ORDER BY at LIMIT 20').all()).results || [];
+  let moved = 0, bytes = 0, missing = 0;
+  const t = await photoTotals(env);
+  for (const row of rows) {
+    if (moved >= MOVE_MAX || (moved && bytes + row.size > MOVE_BYTES)) break;
+    if (t.d1 + bytes + row.size > photoCapMb(env) * 1048576) return { ok: true, dir: 'to d1', moved, missing, full: true };
+    const o = await env.PHOTOS.get(r2Key(row.uid, row.path));
+    if (!o) { missing++; console.error('rail-api photo missing from R2', row.uid, row.path); continue; }
+    const b = new Uint8Array(await o.arrayBuffer());
+    if (b.length !== row.size) { missing++; continue; }
+    // the R2 copy stays where it is; it's only dropped when the photo or its account is deleted
+    const u = await env.DB.prepare('UPDATE photos SET bytes = ?3 WHERE uid = ?1 AND path = ?2 AND length(bytes) = 0').bind(row.uid, row.path, b).run();
+    if (u.meta && u.meta.changes === 1) { moved++; bytes += b.length; }
+  }
+  return { ok: true, dir: 'to d1', moved, missing };
 }
 
 /* ---------------- the owner's GitHub repo (pass-through) ---------------- */
@@ -763,9 +908,7 @@ async function theirPhoto(env, t, path) {
     if (!r.ok) return json({ error: 'not found' }, 404);
     return new Response(r.body, { headers: { 'content-type': typeOf(path), 'cache-control': 'private, max-age=86400' } });
   }
-  const r = await env.DB.prepare('SELECT bytes FROM photos WHERE uid = ?1 AND path = ?2').bind(t.uid, path).first();
-  if (!r) return json({ error: 'not found' }, 404);
-  return new Response(new Uint8Array(r.bytes), { headers: { 'content-type': typeOf(path), 'cache-control': 'private, max-age=86400' } });
+  return photoResponse(env, t.uid, path, 'private, max-age=86400');
 }
 
 async function social(request, env, me, url, p) {
@@ -817,18 +960,22 @@ async function social(request, env, me, url, p) {
       if (!bytes || bytes.length > AVATAR_MAX) return json({ error: 'photo is too large' }, 413);
       if (!(bytes[0] === 0xFF && bytes[1] === 0xD8)) return json({ error: 'that isn\'t a JPEG' }, 400);
       const path = 'photos/profile/' + rid(12) + '.jpg';
+      const old = await avatarPaths(env, me.uid);
       await env.DB.batch([
         env.DB.prepare('DELETE FROM photos WHERE uid = ?1 AND path LIKE \'photos/profile/%\'').bind(me.uid),
-        env.DB.prepare('INSERT INTO photos (uid, path, bytes, size, at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(me.uid, path, bytes, bytes.length, Date.now()),
+        await photoInsert(env, me.uid, path, bytes),
         env.DB.prepare("UPDATE profiles SET avatar = ?2, pic = 'own', at = ?3 WHERE uid = ?1").bind(me.uid, path, Date.now()),
       ]);
+      await photoDrop(env, me.uid, old);
       return json({ profile: profileOut(await mine()) });
     }
     if (M === 'DELETE') {
+      const old = await avatarPaths(env, me.uid);
       await env.DB.batch([
         env.DB.prepare('DELETE FROM photos WHERE uid = ?1 AND path LIKE \'photos/profile/%\'').bind(me.uid),
         env.DB.prepare('UPDATE profiles SET avatar = NULL, pic = ?2, at = ?3 WHERE uid = ?1').bind(me.uid, pr.gpic ? 'google' : 'none', Date.now()),
       ]);
+      await photoDrop(env, me.uid, old);
       return json({ profile: profileOut(await mine()) });
     }
     return json({ error: 'method not allowed' }, 405);
@@ -916,8 +1063,7 @@ async function social(request, env, me, url, p) {
     const rel = await relation(env, me.uid, t.uid);
     if (um[2] === 'avatar') {
       if (!['self', 'friends', 'incoming'].includes(rel) || !t.avatar) return nope;
-      const r = await env.DB.prepare('SELECT bytes FROM photos WHERE uid = ?1 AND path = ?2').bind(t.uid, t.avatar).first();
-      return r ? new Response(new Uint8Array(r.bytes), { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400' } }) : nope;
+      return photoResponse(env, t.uid, t.avatar, 'private, max-age=86400');
     }
     if (rel !== 'self' && rel !== 'friends') return nope;
     const shares = ((await env.DB.prepare('SELECT id, at, fit FROM shares WHERE uid = ?1 ORDER BY at DESC').bind(t.uid).all()).results || []).map(s => ({ id: s.id, at: s.at, fit: parse(s.fit, null) })).filter(s => s.fit);

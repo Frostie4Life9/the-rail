@@ -1146,7 +1146,7 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
 <script src="guess.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.06-b";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.06-c";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
 // Ties and belts only show up as filters once someone owns one.
 const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
@@ -2444,7 +2444,7 @@ function codesHtml() {
     <div class="inv-add"><input id="code-label" maxlength="40" placeholder="Who it's for" aria-label="Who the code is for"><input id="code-max" type="number" inputmode="numeric" min="1" max="200" value="25" aria-label="How many sign-ups" style="flex:0 0 76px"><button class="btn primary" data-act="make-code">Make</button></div>
     ${!list ? `<p>Loading codes…</p>` : !list.length ? `<p>No codes yet.</p>` : `<ul class="inv">${list.map(c => `<li><span class="t"><b>${esc(c.code)}</b><span>${esc(c.label)}, ${c.used} of ${c.max} used${c.off ? ", off" : ""}</span></span>
       ${c.off ? "" : `<button class="btn small ghost" data-act="share-code" data-code="${esc(c.code)}">Send link</button>`}<button class="btn small ghost" data-act="toggle-code" data-code="${esc(c.code)}" data-off="${c.off ? 0 : 1}">${c.off ? "Turn on" : "Turn off"}</button></li>`).join("")}</ul>`}
-    ${use ? `<p>${use.accounts} of ${use.max_accounts} accounts, ${use.photo_mb} of ${use.photo_mb_cap} MB of photo space used.</p>` : ""}
+    ${use ? `<p>${use.accounts} of ${use.max_accounts} accounts, ${use.photo_mb} of ${use.photo_mb_cap} MB of photo space used.${use.photo_store === "r2" ? ` Photos are kept in R2${use.photos_in_d1 ? `, and ${use.photos_in_d1} older ones are still moving over from the database a few each night` : ""}.` : ""}</p>` : ""}
     ${use ? `<p>${use.backup ? `Last backup ${esc(new Date(use.backup.at).toLocaleString("en-US", {weekday: "short", hour: "numeric", minute: "2-digit"}))}: ${use.backup.accounts} accounts, ${use.backup.photos} photos${use.backup.waiting ? `, ${use.backup.waiting} still to copy` : ""}. It runs every night to your private data repo and keeps the last 7 nights.` : "No backup yet. It runs every night between 1 and 7 AM to your private data repo."}</p>` : ""}
     ${ppl.length > 1 ? `<details class="people"><summary>People (${ppl.length})</summary><ul class="inv">${ppl.map(u => `<li><span class="t"><b>${esc(u.name)}</b><span>${esc(u.email)}${u.code ? `, code ${esc(u.code)}` : ""}, ${u.photos} photos, last seen ${esc(new Date(u.seen).toLocaleDateString("en-US", {month: "short", day: "numeric"}))}</span></span></li>`).join("")}</ul></details>` : ""}`;
 }
