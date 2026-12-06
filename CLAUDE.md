@@ -42,6 +42,14 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
     then one orphan commit per night on `backup-<weekday>` (7 restore points, no history; main untouched). Owner sees
     "Last backup" in Settings → Invite codes. Restore: `node worker/restore.mjs <checkout> <out>` → SQL files for
     `wrangler d1 execute rail --remote --file`. Test: `node test/backup.mjs` (backup + restore, byte-for-byte).
+    Photo storage (since 2026.12.06-a): with the R2 binding `PHOTOS` (bucket `rail-photos`), new photo bytes go to R2 under
+    `<uid>/<path>` and the D1 `photos` row keeps uid/path/size with `bytes` empty (zeroblob); reads check the row, so D1 and R2
+    photos work side by side. After each night's backup the cron moves older D1 photos to R2 (5 a run), emptying a D1 copy
+    only when the backup's git blob id matches the bytes and R2 reads them back identical; owner can run a step with
+    `POST /owner/photos/move`. Vars: `PHOTO_STORE` (r2|d1, d1 = rollback for new photos), `PHOTO_MIGRATE` (on|off|back;
+    back copies R2 photos into D1, keeping the R2 copies), `PHOTO_R2_GB` (cap, default 9; R2's free plan is 10 GB and bills
+    past it rather than refusing). Removing the binding is safe only once every row has its bytes in D1 again.
+    Test: `node test/r2.mjs`.
   - **GitHub token** (the owner's original path, under "Owner: connect with a GitHub token" in Settings): a fine-grained
     token on the device, straight to `the-rail-data` (wardrobe.json, fit-log.json, laundry.json, photos/, tools/rail.py).
 - The GitHub-token form in Settings only shows when the phone already has a token, or with `#owner` on the address
