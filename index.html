@@ -1146,7 +1146,7 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
 <script src="guess.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.06-c";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.07-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
 // Ties and belts only show up as filters once someone owns one.
 const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
@@ -2370,7 +2370,7 @@ function viewSettings() {
   } else {
     acct = `<h2 class="sect">${configured() ? "Sign in" : "Welcome"}</h2><p>The Rail plans outfits from the clothes you actually own. You photograph your pieces, and each morning it suggests fits and keeps track of what's in the wash.</p>
       <p>It's in early testing, so new accounts need an invite code. Already have an account? Leave the code blank.</p>
-      <label class="f">Invite code<input id="inv-code" value="${esc(cfg.code || "")}" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="ABCD-1234" maxlength="9"></label>
+      <label class="f">Invite code<input id="inv-code" value="${esc(cfg.code || "")}" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="ABCD-1234" maxlength="60"></label>
       <div id="gsi-btn" class="gsi"></div><p id="acct-msg" class="err" hidden></p>
       <p class="fine">Signing in shares your name and email from Google. See the <a href="privacy.html">privacy notice</a> for what The Rail stores and how to delete it.</p>`;
   }
@@ -2475,6 +2475,12 @@ function reportError(msg) {   // app errors go to the owner's report list, a few
 }
 addEventListener("error", e => reportError(`${e.message}${e.filename ? ` at ${e.filename.split("/").pop()}:${e.lineno}` : ""}`));
 document.addEventListener("input", e => { if (e.target.id === "inv-code") { cfg.code = e.target.value.trim(); ls("rail.cfg", cfg); } });
+// Pasted a whole invite link ("…/the-rail/?code=ABCD-1234") or "abcd 1234"? Tidy it into ABCD-1234 when they leave the field.
+document.addEventListener("change", e => {
+  if (e.target.id !== "inv-code") return;
+  const raw = e.target.value, m = raw.match(/code=([A-Za-z0-9 -]+)/), c = (m ? m[1] : raw).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (c.length === 8) { e.target.value = c.slice(0, 4) + "-" + c.slice(4); cfg.code = e.target.value; ls("rail.cfg", cfg); }
+});
 addEventListener("unhandledrejection", e => { const r = e.reason; if (r && r.status !== undefined) return; reportError(r && (r.stack || r.message) || String(r)); });
 function resetLocal() {   // a different person (or storage) on this phone: drop the old closet and its photo cache
   Object.assign(S, {wardrobe:null, log:null, laundry:null, shas:{}, synced:null}); saveState();
@@ -2508,7 +2514,7 @@ function mountGsi() {
   };
   if (window.google?.accounts?.id) return go();
   if (!gsiLoading) gsiLoading = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
-  gsiLoading.then(go).catch(() => { gsiLoading = null; const m = $("#acct-msg"); if (m) { m.hidden = false; m.textContent = "Couldn't load Google's sign-in button. Check your connection and open Settings again, or sign in on a full page."; } alt(); });
+  gsiLoading.then(go).catch(() => { gsiLoading = null; const m = $("#acct-msg"); if (m) { m.hidden = false; m.innerHTML = `Couldn't load Google's sign-in button. Check your connection, then <button class="lnk" type="button" data-act="g-retry">try again</button>.`; } alt(); });
 }
 /* Full-page sign-in: OpenID Connect straight to Google, which comes back to this page with an ID token in the address
    fragment (never sent to any server). state and nonce stay on this phone (rail.gsign) and must match on the way back,
@@ -3844,6 +3850,7 @@ document.addEventListener("click", async e => {
   if (act === "add-item") return addItemSheet();
   if (act === "add-bunch") return batchStart();
   if (act === "g-redirect") return googleRedirect();
+  if (act === "g-retry") { const m = $("#acct-msg"); if (m) m.hidden = true; return mountGsi(); }
   if (act === "batch-review") return BT.shots.length ? batchReview() : render();
   if (act === "signout") {
     if (queue.length && isAccount()) return toast(`${queue.length} change(s) haven't synced yet. Get online first.`);
