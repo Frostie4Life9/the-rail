@@ -16,13 +16,24 @@ const human = () => Object.defineProperty(Navigator.prototype, "webdriver", { ge
 const shown = p => p.evaluate(() => { const e = document.getElementById("intro"); return !!e && !e.hidden && getComputedStyle(e).display !== "none"; });
 async function ctx(opts = {}) { const c = await b.newContext({ viewport: { width: 375, height: 667 }, ...opts }); await c.addInitScript(human); return c; }
 
+// Home-screen app (navigator.standalone): cold start only.
 { const c = await ctx(), p = await c.newPage(); const errs = []; p.on("pageerror", e => errs.push(String(e)));
-  await p.goto(base); ok(await shown(p), "cold start: shows");
+  await c.addInitScript(() => Object.defineProperty(Navigator.prototype, "standalone", { get: () => true }));
+  await p.goto(base); ok(await shown(p), "app cold start: shows");
   ok(await p.evaluate(() => !!document.querySelector("#view") && document.querySelector("#view").children.length > 0), "app renders underneath while it plays");
+  ok(await p.evaluate(() => [...document.styleSheets].some(s => { try { return [...s.cssRules].some(r => r.name === "in-badge"); } catch (e) { return false; } })), "fly path worked out");
   await p.waitForTimeout(2900); ok(!(await p.$("#intro")), "gone by 2.9 s");
-  await p.reload(); ok(!(await p.$("#intro")), "reload: skipped");
-  await p.goto(base); ok(!(await p.$("#intro")), "same session, new navigation: skipped");
+  await p.reload(); ok(!(await p.$("#intro")), "app reload: skipped");
+  await p.goto(base); ok(!(await p.$("#intro")), "app, same session, new navigation: skipped");
   ok(!errs.some(e => /intro/i.test(e)), "no intro errors"); await c.close(); }
+
+// Browser (PC or phone): every page load.
+{ const c = await ctx({ viewport: { width: 1440, height: 900 } }), p = await c.newPage();
+  await p.goto(base); ok(await shown(p), "PC browser: shows");
+  const box = await p.evaluate(() => { const r = document.querySelector("#intro .stage").getBoundingClientRect(); return [r.width, r.top]; });
+  ok(box[0] > 300 && box[0] <= 440 && box[1] > 0, "PC: stage sized and on screen");
+  await p.waitForTimeout(2900); await p.reload(); ok(await shown(p), "PC browser reload: shows again");
+  await c.close(); }
 
 { const c = await ctx(), p = await c.newPage(); await p.goto(base + "?v=123"); ok(!(await p.$("#intro")), "update-bar reload (?v=): skipped"); await c.close(); }
 { const c = await ctx(), p = await c.newPage(); await p.goto(base + "#id_token=x&state=y"); ok(!(await p.$("#intro")), "Google sign-in return: skipped"); await c.close(); }
