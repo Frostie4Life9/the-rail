@@ -18,8 +18,8 @@ try { var c = JSON.parse(localStorage.getItem("rail.cfg") || "{}");
   if (rk && !c.test) { var keep = JSON.parse(rk).keys || {}; for (var k in keep) localStorage.setItem(k, keep[k]); localStorage.removeItem("railreal"); c = JSON.parse(localStorage.getItem("rail.cfg") || "{}"); }
   if ((c.mode !== "account" && c.token) || (c.me && c.me.owner)) document.documentElement.classList.add("rail-owner"); if (c.test) document.documentElement.classList.add("rail-test"); } catch (e) {}</script>
 <link rel="manifest" href="manifest.webmanifest?v=1">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/rail-32.png?v=1">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/rail-32.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500;1,9..144,600&family=Manrope:wght@400;500;600;700;800&family=Darker+Grotesque:wght@800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1159,7 +1159,7 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
 <script src="guess.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.08-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.09-b";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
 // Ties and belts only show up as filters once someone owns one.
 const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
