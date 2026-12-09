@@ -785,6 +785,62 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
 <!-- /suite:css -->
 </head>
 <body>
+<!-- open animation: plays once per cold start (see the script right after it). Pure CSS + inline SVG, no assets. -->
+<style>
+#intro{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;overflow:hidden;cursor:pointer;
+  background:radial-gradient(120% 90% at 30% 8%,#5E4D9E 0%,#47387F 45%,#2C2152 100%);
+  -webkit-tap-highlight-color:transparent;animation:in-out .34s cubic-bezier(.4,0,.2,1) 1.06s forwards}
+#intro[hidden]{display:none}
+#intro.skip{animation:in-out .16s ease-out forwards}
+#intro svg{width:min(64vw,300px);height:auto;overflow:visible;animation:in-zoom .26s cubic-bezier(.4,0,.6,1) 1.06s forwards}
+#intro .tee{transform-box:fill-box;transform-origin:50% 40%;opacity:0;
+  filter:drop-shadow(0 14px 18px rgba(18,10,40,.45));animation:in-tee .46s cubic-bezier(.2,.9,.25,1) .02s forwards}
+#intro .badge{transform-box:fill-box;transform-origin:50% 50%;transform:scale(0);animation:in-pop .42s cubic-bezier(.3,1.6,.5,1) .3s forwards}
+#intro .ring{transform-box:fill-box;transform-origin:50% 50%;opacity:0;animation:in-ring .5s ease-out .5s forwards}
+#intro .r{opacity:0;animation:in-r .3s cubic-bezier(.2,.9,.3,1.2) .52s forwards}
+@keyframes in-tee{0%{opacity:0;transform:translateY(-26px) rotate(-11deg) scale(1.1)}60%{opacity:1}100%{opacity:1;transform:translateY(0) rotate(-4deg) scale(1)}}
+@keyframes in-pop{0%{transform:scale(0)}100%{transform:scale(1)}}
+@keyframes in-ring{0%{opacity:0;transform:rotate(-120deg)}100%{opacity:1;transform:rotate(0)}}
+@keyframes in-r{0%{opacity:0;transform:translateY(7px)}100%{opacity:1;transform:translateY(0)}}
+@keyframes in-zoom{to{transform:scale(1.35);opacity:0}}
+@keyframes in-out{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){#intro{display:none}}
+</style>
+<div id="intro" hidden aria-hidden="true">
+  <svg viewBox="0 0 240 220" role="presentation">
+    <defs><linearGradient id="in-cloth" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E9E4F2"/></linearGradient></defs>
+    <g class="tee">
+      <path d="M95 20C103 33 137 33 145 20L186 33L222 73L199 98L179 84L181 199Q120 204 61 199L63 84L41 98L18 73L54 33Z" fill="url(#in-cloth)" stroke="url(#in-cloth)" stroke-width="10" stroke-linejoin="round"/>
+      <path d="M93 19C102 37 138 37 147 19" fill="none" stroke="#EF8A5B" stroke-width="7" stroke-linecap="round"/>
+      <path d="M70 190Q120 194 172 190M30 80L46 94M210 80L194 94" fill="none" stroke="#C9C3D6" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/>
+      <g class="badge">
+        <circle cx="120" cy="96" r="35" fill="#3A2A63"/>
+        <circle class="ring" cx="120" cy="96" r="29" fill="none" stroke="#B9B0CF" stroke-width="1.8" stroke-dasharray="4.2 3.6"/>
+        <g class="r"><path transform="translate(106.8 111.5) scale(.0755 -.0755)" fill="#fff" d="M38 0V412H152L160 292L159 203V0ZM159 171 156 263Q156 283 163.5 308.5Q171 334 188.5 357.5Q206 381 237.5 396.5Q269 412 315 412H327V278H314Q274 278 244.5 273.5Q215 269 196.5 257.0Q178 245 168.5 224.0Q159 203 159 171Z"/></g>
+      </g>
+    </g>
+  </svg>
+</div>
+<script>/* Open animation: only on a cold start. Skipped for reduced motion, reloads (incl. the update bar's ?v=),
+   a Google sign-in coming back, anything already shown this session, and automated tests (unless ?intro). Never
+   blocks anything: the app boots underneath, a tap skips, and it removes itself after 1.6 s whatever happens. */
+(function(){
+  var el = document.getElementById("intro"); if (!el) return;
+  try {
+    var q = location.search, h = location.hash, force = /[?&]intro\b/.test(q);
+    var nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+    var skip = (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) || !force && (
+      navigator.webdriver || sessionStorage.getItem("rail.intro") ||
+      (nav && nav.type !== "navigate") || /[?&]v=\d+/.test(q) || /id_token=|[&#]state=/.test(h));
+    sessionStorage.setItem("rail.intro", "1");
+    if (skip) { el.remove(); return; }
+  } catch (e) { el.remove(); return; }
+  el.hidden = false;
+  var done = function(){ if (el.parentNode) el.remove(); };
+  el.addEventListener("animationend", function(e){ if (e.target === el) done(); });
+  el.addEventListener("pointerdown", function(){ el.classList.add("skip"); setTimeout(done, 200); });
+  setTimeout(done, 1600);
+})();</script>
 <!-- suite:bar -->
 <nav class="sx-bar" style="--app:var(--sx-rail)" data-app="rail" aria-label="Your apps"><div class="sx-in">
   <div class="sx-id"><img class="sx-tile" src="icons/rail-180.png?v=1" alt="" width="32" height="32"><span class="sx-name">Rail</span></div>
@@ -1146,7 +1202,7 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
 <script src="guess.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.09-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.09-b";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
 // Ties and belts only show up as filters once someone owns one.
 const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
