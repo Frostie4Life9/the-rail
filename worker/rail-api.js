@@ -38,6 +38,8 @@
      GET    /codes                        owner: -> {codes:[{code, label, max, used, made, off}]}
      POST   /codes {label?, max?}         owner: makes a code
      PATCH  /codes {code, off}            owner: switches a code off or back on
+     POST   /owner/testuser {fresh?}      owner: -> {token, me} for the owner's own test account (a blank new user; fresh wipes it first)
+     DELETE /owner/testuser               owner: deletes the test account and everything in it
      POST   /report {kind, text, ctx}     anyone signed in: a problem ('report'), an idea ('idea') or an app error ('error')
      GET    /reports                      owner: -> {reports:[...], usage:{accounts, photo_mb}}
      DELETE /reports?id=                  owner: clears one (no id: clears all)
@@ -72,6 +74,14 @@ const CODE_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 const cleanCode = s => { s = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return s.length === 8 ? s.slice(0, 4) + '-' + s.slice(4) : ''; };
 const GOOGLE_ISS = ['https://accounts.google.com', 'accounts.google.com'];
 const TOKEN_DAYS = 30;
+/* The owner's test user: a separate, blank account he can switch into from Settings to try The Rail as a new tester.
+   Its email is under TEST_DOMAIN (never a real address, so it can't be the owner's and never gets the GitHub pass-through).
+   It doesn't count toward MAX_ACCOUNTS or photo space, stays out of the nightly backup and the People list, has smaller
+   photo limits, and can only be friends with the owner. */
+const TEST_DOMAIN = '@test.rail.invalid';
+const isTestEmail = e => String(e || '').toLowerCase().endsWith(TEST_DOMAIN);
+const TEST_UIDS = `(SELECT uid FROM users WHERE email LIKE '%${TEST_DOMAIN}')`;
+const TEST_PHOTOS = 150, TEST_PHOTO_MB = 20;
 
 let ready = false, gKeys = null, gKeysAt = 0;
 
@@ -144,7 +154,8 @@ async function route(request, env) {
   const me = await who(request, env);
   if (!me) return json({ error: 'sign in again' }, 401);
   me.owner = isOwner(env, me.email);
-  me.gh = me.owner && !!(await ghToken(env));
+  me.test = isTestEmail(me.email);
+  me.gh = me.owner && !me.test && !!(await ghToken(env));
 
   if (p === '/me') {
     if (M === 'GET') {
@@ -152,14 +163,7 @@ async function route(request, env) {
       return json({ me: meOut(me, env), token: await makeToken(env, me.uid) });
     }
     if (M === 'DELETE') {
-      await env.DB.batch([
-        env.DB.prepare('DELETE FROM files WHERE uid = ?1').bind(me.uid),
-        env.DB.prepare('DELETE FROM photos WHERE uid = ?1').bind(me.uid),
-        env.DB.prepare('DELETE FROM joins WHERE uid = ?1').bind(me.uid),
-        env.DB.prepare('DELETE FROM users WHERE uid = ?1').bind(me.uid),
-        ...socialDeleteSteps(env, me.uid)
-      ]);
-      await photoDropAll(env, me.uid);
+      await wipeAccount(env, me.uid, [env.DB.prepare('DELETE FROM users WHERE uid = ?1').bind(me.uid)]);
       return json({ ok: true });
     }
     return json({ error: 'method not allowed' }, 405);
@@ -204,6 +208,21 @@ async function route(request, env) {
     return json({ ok: true, me: meOut({ ...me, gh: true }, env) });
   }
 
+  if (p === '/owner/testuser') {
+    if (!me.owner || me.test) return json({ error: 'owner only' }, 403);
+    if (!(await limit(env, 'test:' + me.uid, 60, 3600))) return json({ error: 'too many tries' }, 429);
+    const t = await testUser(env, me);
+    if (M === 'DELETE') { await wipeAccount(env, t.uid); await env.DB.prepare('DELETE FROM users WHERE uid = ?1').bind(t.uid).run(); return json({ ok: true }); }
+    if (M !== 'POST') return json({ error: 'method not allowed' }, 405);
+    const { j, err } = await body(request, 1024); if (err) return err;
+    const now = Date.now();
+    if (j.fresh) await wipeAccount(env, t.uid);
+    await env.DB.prepare('INSERT INTO users (uid, sub, email, name, made, seen) VALUES (?1, ?2, ?3, ?4, ?5, ?5) ON CONFLICT(uid) DO UPDATE SET seen = ?5' + (j.fresh ? ', made = ?5' : ''))
+      .bind(t.uid, t.sub, t.email, t.name, now).run();
+    try { await ensureProfile(env, t); } catch (e) { console.error('rail-api test profile', e && e.message); }
+    return json({ token: await makeToken(env, t.uid), me: meOut({ ...t, owner: false, gh: false, test: true }, env) });
+  }
+
   if (p === '/owner/photos/move' && M === 'POST') {
     // owner: run one step of the D1 -> R2 photo move now instead of waiting for the night (same safety checks)
     if (!me.owner) return json({ error: 'owner only' }, 403);
@@ -216,7 +235,7 @@ async function route(request, env) {
     if (M === 'GET') {
       const invites = (await env.DB.prepare('SELECT email, made, used FROM invites ORDER BY made DESC').all()).results || [];
       const users = (await env.DB.prepare(
-        'SELECT u.email, u.name, u.made, u.seen, (SELECT COUNT(*) FROM photos ph WHERE ph.uid = u.uid) AS photos, (SELECT code FROM joins jn WHERE jn.uid = u.uid) AS code FROM users u ORDER BY u.seen DESC').all()).results || [];
+        'SELECT u.email, u.name, u.made, u.seen, (SELECT COUNT(*) FROM photos ph WHERE ph.uid = u.uid) AS photos, (SELECT code FROM joins jn WHERE jn.uid = u.uid) AS code FROM users u WHERE u.email NOT LIKE ?1 ORDER BY u.seen DESC').bind('%' + TEST_DOMAIN).all()).results || [];
       return json({ invites, users });
     }
     if (M === 'POST') {
@@ -298,7 +317,7 @@ async function route(request, env) {
 }
 
 async function usage(env) {
-  const a = await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first();
+  const a = await env.DB.prepare(`SELECT COUNT(*) AS n FROM users WHERE email NOT LIKE '%${TEST_DOMAIN}'`).first();
   const t = await photoTotals(env);
   const k = await env.DB.prepare("SELECT k, v FROM kv WHERE k IN ('backup_last', 'photo_move')").all();
   const kv = {}; for (const r of k.results || []) { try { kv[r.k] = JSON.parse(r.v); } catch {} }
@@ -341,8 +360,8 @@ async function backupStep(env, now = new Date(), { force = false } = {}) {
   let last = null; try { last = lastRow ? JSON.parse(lastRow.v) : null; } catch {}
   if (!force && last && last.date === date) return { ok: true, done: true, last };
   // 1. upload what GitHub doesn't have yet: files whose current version has no blob, then photos
-  const files = (await env.DB.prepare("SELECT f.uid, f.path, f.sha, f.at, b.sha AS blob FROM files f LEFT JOIN backup_blobs b ON b.k = 'f:' || f.uid || ':' || f.path || ':' || f.sha").all()).results || [];
-  const photos = (await env.DB.prepare("SELECT p.uid, p.path, p.size, p.at, b.sha AS blob FROM photos p LEFT JOIN backup_blobs b ON b.k = 'p:' || p.uid || ':' || p.path").all()).results || [];
+  const files = (await env.DB.prepare("SELECT f.uid, f.path, f.sha, f.at, b.sha AS blob FROM files f LEFT JOIN backup_blobs b ON b.k = 'f:' || f.uid || ':' || f.path || ':' || f.sha WHERE f.uid NOT IN " + TEST_UIDS).all()).results || [];
+  const photos = (await env.DB.prepare("SELECT p.uid, p.path, p.size, p.at, b.sha AS blob FROM photos p LEFT JOIN backup_blobs b ON b.k = 'p:' || p.uid || ':' || p.path WHERE p.uid NOT IN " + TEST_UIDS).all()).results || [];
   const todo = [...files.filter(f => !f.blob).map(f => Object.assign(f, { kind: 'f', size: 0 })), ...photos.filter(p => !p.blob).map(p => Object.assign(p, { kind: 'p' }))];
   let sent = 0, bytes = 0;
   for (const t of todo) {
@@ -361,16 +380,16 @@ async function backupStep(env, now = new Date(), { force = false } = {}) {
   // 2. the snapshot: table rows + every file and photo by blob, one orphan commit, force the weekday branch to it
   const rows = async sql => (await env.DB.prepare(sql).all()).results || [];
   const db = {
-    users: await rows('SELECT uid, sub, email, name, made, seen FROM users ORDER BY uid'),
+    users: await rows(`SELECT uid, sub, email, name, made, seen FROM users WHERE uid NOT IN ${TEST_UIDS} ORDER BY uid`),
     invites: await rows('SELECT email, made, used FROM invites ORDER BY email'),
     codes: await rows('SELECT code, label, max, used, made, off FROM codes ORDER BY code'),
-    joins: await rows('SELECT uid, code, at FROM joins ORDER BY uid'),
-    reports: await rows('SELECT id, uid, email, kind, text, ctx, at FROM reports ORDER BY id'),
-    profiles: await rows('SELECT uid, handle, name, bio, styles, palette, fav, pic, gpic, avatar, link, at FROM profiles ORDER BY uid'),
-    friend_reqs: await rows('SELECT src, dst, at FROM friend_reqs ORDER BY src, dst'),
-    friends: await rows('SELECT a, b, at FROM friends ORDER BY a, b'),
-    blocks: await rows('SELECT src, dst, at FROM blocks ORDER BY src, dst'),
-    shares: await rows('SELECT id, uid, at, fit FROM shares ORDER BY id'),
+    joins: await rows(`SELECT uid, code, at FROM joins WHERE uid NOT IN ${TEST_UIDS} ORDER BY uid`),
+    reports: await rows(`SELECT id, uid, email, kind, text, ctx, at FROM reports WHERE COALESCE(uid, '') NOT IN ${TEST_UIDS} ORDER BY id`),
+    profiles: await rows(`SELECT uid, handle, name, bio, styles, palette, fav, pic, gpic, avatar, link, at FROM profiles WHERE uid NOT IN ${TEST_UIDS} ORDER BY uid`),
+    friend_reqs: await rows(`SELECT src, dst, at FROM friend_reqs WHERE src NOT IN ${TEST_UIDS} AND dst NOT IN ${TEST_UIDS} ORDER BY src, dst`),
+    friends: await rows(`SELECT a, b, at FROM friends WHERE a NOT IN ${TEST_UIDS} AND b NOT IN ${TEST_UIDS} ORDER BY a, b`),
+    blocks: await rows(`SELECT src, dst, at FROM blocks WHERE src NOT IN ${TEST_UIDS} AND dst NOT IN ${TEST_UIDS} ORDER BY src, dst`),
+    shares: await rows(`SELECT id, uid, at, fit FROM shares WHERE uid NOT IN ${TEST_UIDS} ORDER BY id`),
     files: files.filter(f => f.blob).map(({ uid, path, sha, at }) => ({ uid, path, sha, at })),
     photos: photos.filter(p => p.blob).map(({ uid, path, size, at }) => ({ uid, path, size, at })),
   };
@@ -421,7 +440,7 @@ async function signIn(request, env) {
       if (code.used >= code.max) return json({ error: 'code used up', email }, 403);
     }
     if (!owner) {
-      const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first();
+      const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM users WHERE email NOT LIKE '%${TEST_DOMAIN}'`).first();
       if (n && n.n >= maxAccounts(env)) return json({ error: 'full' }, 503);
     }
     const uid = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -480,7 +499,23 @@ async function handoffClaim(request, env) {
   return json({ credential: row.cred });
 }
 const isOwner = (env, email) => !!email && cleanEmail(env.OWNER_EMAIL) === cleanEmail(email);
-const meOut = (u, env) => ({ name: u.name, email: u.email, owner: !!u.owner, storage: u.gh ? 'github' : 'account' });
+const meOut = (u, env) => ({ name: u.name, email: u.email, owner: !!u.owner, storage: u.gh ? 'github' : 'account', ...(isTestEmail(u.email) ? { test: true } : {}) });
+/* the owner's test account (see TEST_DOMAIN): its id comes from his, so there is only ever one, and it's the same each time */
+async function testUser(env, owner) {
+  const uid = (await hmac(env, 'testuser:' + owner.uid)).slice(0, 16);
+  return { uid, sub: 'test:' + owner.uid, email: 'test-' + uid + TEST_DOMAIN, name: 'Test' };
+}
+/* everything an account keeps: files, photos (D1 and R2), invite-code join, profile and friends. `more` runs in the same batch. */
+async function wipeAccount(env, uid, more = []) {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM files WHERE uid = ?1').bind(uid),
+    env.DB.prepare('DELETE FROM photos WHERE uid = ?1').bind(uid),
+    env.DB.prepare('DELETE FROM joins WHERE uid = ?1').bind(uid),
+    ...socialDeleteSteps(env, uid),
+    ...more
+  ]);
+  await photoDropAll(env, uid);
+}
 
 /* ---------------- the owner's GitHub token: the GH_TOKEN secret, or the one his phone handed over (sealed in D1) ---------------- */
 let ghCache = null;   // {v, at}
@@ -603,7 +638,8 @@ async function putPhoto(request, env, me, path) {
   if (!bytes || bytes.length > PHOTO_MAX) return json({ error: 'photo is too large' }, 413);
   if (!magicOk(path, bytes)) return json({ error: 'photo bytes do not match its name (.jpg, .png or .webp)' }, 400);
   const n = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS s FROM photos WHERE uid = ?1').bind(me.uid).first();
-  if (n && (n.n >= PHOTOS_PER_USER || n.s + bytes.length > USER_PHOTO_MB * 1048576)) return json({ error: "You've reached the photo limit for your account" }, 507);
+  const [cap, capMb] = me.test ? [TEST_PHOTOS, TEST_PHOTO_MB] : [PHOTOS_PER_USER, USER_PHOTO_MB];
+  if (n && (n.n >= cap || n.s + bytes.length > capMb * 1048576)) return json({ error: "You've reached the photo limit for your account" }, 507);
   // photos never change once up; checking first also keeps a repeat upload from overwriting the R2 copy
   if (await env.DB.prepare('SELECT 1 AS x FROM photos WHERE uid = ?1 AND path = ?2').bind(me.uid, path).first()) return json({ error: 'already uploaded' }, 422);
   const r2 = r2Writes(env), t = await photoTotals(env);
@@ -638,7 +674,7 @@ const gitBlobSha = async b => { const h = new TextEncoder().encode(`blob ${b.len
 const sameBytes = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
 
 async function photoTotals(env) {
-  const r = await env.DB.prepare('SELECT COALESCE(SUM(CASE WHEN length(bytes) > 0 THEN size ELSE 0 END), 0) AS d1, COALESCE(SUM(CASE WHEN length(bytes) = 0 THEN size ELSE 0 END), 0) AS r2, COALESCE(SUM(CASE WHEN length(bytes) > 0 THEN 1 ELSE 0 END), 0) AS d1n, COUNT(*) AS n FROM photos').first();
+  const r = await env.DB.prepare(`SELECT COALESCE(SUM(CASE WHEN length(bytes) > 0 THEN size ELSE 0 END), 0) AS d1, COALESCE(SUM(CASE WHEN length(bytes) = 0 THEN size ELSE 0 END), 0) AS r2, COALESCE(SUM(CASE WHEN length(bytes) > 0 THEN 1 ELSE 0 END), 0) AS d1n, COUNT(*) AS n FROM photos WHERE uid NOT IN ${TEST_UIDS}`).first();
   return r || { d1: 0, r2: 0, d1n: 0, n: 0 };
 }
 /* one photo's bytes wherever they are, or null */
@@ -868,6 +904,8 @@ const cardOut = p => ({ handle: p.handle, name: p.name, ...picOut(p) });
 function profileOut(p) {
   return { handle: p.handle, name: p.name, bio: p.bio, styles: parse(p.styles, []), palette: parse(p.palette, []), fav: parse(p.fav, null), pic: p.pic, ...picOut(p), hasGoogle: !!p.gpic };
 }
+/* the owner's test account only ever meets the owner: real testers can't find it, and it can't find them */
+const testMayMeet = (env, me, t) => { const tt = isTestEmail(t.email); return !(me.test || tt) || (me.test && !tt && isOwner(env, t.email)) || (tt && me.owner && !me.test); };
 async function relation(env, me, other) {
   if (me === other) return 'self';
   const r = await env.DB.prepare(`SELECT
@@ -1016,6 +1054,7 @@ async function social(request, env, me, url, p) {
       if (!t) return json({ error: 'No one has that handle. Check the spelling.' }, 404);
     }
     if (t.uid === me.uid) return json({ error: act === 'request' ? "That's your own handle." : "That's you." }, 400);
+    if (!testMayMeet(env, me, t)) return json({ error: act === 'request' && j.link ? 'That friend link has been turned off. Ask for a new one.' : 'No one has that handle. Check the spelling.' }, 404);
     const rel = await relation(env, me.uid, t.uid);
     const out = extra => json({ ok: true, handle: t.handle, ...extra });
     if (act === 'request') {
@@ -1059,7 +1098,7 @@ async function social(request, env, me, url, p) {
   if (um && M === 'GET') {
     const t = await byHandle(env, cleanHandle(decodeURIComponent(um[1])));
     const nope = json({ error: 'not found' }, 404);
-    if (!t) return nope;
+    if (!t || !testMayMeet(env, me, t)) return nope;
     const rel = await relation(env, me.uid, t.uid);
     if (um[2] === 'avatar') {
       if (!['self', 'friends', 'incoming'].includes(rel) || !t.avatar) return nope;

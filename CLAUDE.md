@@ -97,6 +97,14 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   up with the op (`uploads: [...]`). "Keep background" saves just the JPEG. The piece sheet offers "Remove background" for
   plain photos and "Use the original photo" (keeps the cut in `photo_cut` to swap back). `isCut()` = tiles/ or .png/.webp.
   The Worker accepts .jpg/.png/.webp photos (magic bytes checked). Test: `node test/cutout.mjs <out>`. Licences: vendor/README.md.
+- Test user (since 2026.12.08-a): Settings → "Try it as a new user" (owner only, needs his Google sign-in) switches the phone to
+  the owner's test account: a separate blank account on the Worker (`POST /owner/testuser {fresh}`, `DELETE` wipes it; uid
+  derived from his, email `test-<uid>@test.rail.invalid`). It never gets the GitHub pass-through, isn't counted in
+  MAX_ACCOUNTS / photo space, isn't in People or the nightly backup, has a 150 photo / 20 MB cap, and can only meet the owner
+  (friends/handles/links). In the app every `rail.*` localStorage key is set aside under `railreal` and put back on exit
+  (`testEnter` / `testRestart` / `testExit`); the head script restores an interrupted switch. The red `#testbar` (Start over,
+  Exit) pushes everything down by raising `--safe-t` (`html.rail-test`). Sign out in test mode = exit; Google sign-in and the
+  token form are never offered inside it. Tests: `node test/testuser.mjs` (Worker), `node test/testmode.mjs <out>` (app).
 - Per-person fit rules (Settings → "Your fit rules"): saved as `rules` in that person's wardrobe.json via the `setRules` op
   (`{cap: "always"|"optional"|"never", labDays, church}`). Nothing saved → owner gets `RULES_OWNER` (his originals),
   friends get `RULES_FRIEND`. `engineRules()` maps them to the engine's `{cap, labShortSleeve}`; `myOccasions()` hides
