@@ -11,7 +11,12 @@
 <meta name="apple-mobile-web-app-title" content="Rail">
 <title>The Rail</title>
 <script>/* The suite apps bar is the owner's alone. Decide before first paint so testers never see it flash. */
-try { var c = JSON.parse(localStorage.getItem("rail.cfg") || "{}"); if ((c.mode !== "account" && c.token) || (c.me && c.me.owner)) document.documentElement.classList.add("rail-owner"); } catch (e) {}</script>
+try { var c = JSON.parse(localStorage.getItem("rail.cfg") || "{}");
+  /* The owner's closet set aside for a test-user session (see "test user") but not in test mode any more: an interrupted
+     switch. Put it back before anything reads it. */
+  var rk = localStorage.getItem("railreal");
+  if (rk && !c.test) { var keep = JSON.parse(rk).keys || {}; for (var k in keep) localStorage.setItem(k, keep[k]); localStorage.removeItem("railreal"); c = JSON.parse(localStorage.getItem("rail.cfg") || "{}"); }
+  if ((c.mode !== "account" && c.token) || (c.me && c.me.owner)) document.documentElement.classList.add("rail-owner"); if (c.test) document.documentElement.classList.add("rail-test"); } catch (e) {}</script>
 <link rel="manifest" href="manifest.webmanifest?v=1">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/rail-32.png?v=2">
@@ -517,6 +522,14 @@ details.blocked summary{cursor:pointer;font-weight:700;min-height:44px;display:f
 .inv .t .rep{color:var(--text);font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
 .inv-add input[type=number]{padding:0 10px}
 html:not(.rail-owner) .sx-bar{display:none}
+/* the owner's test user: a bar across the top says so, and everything that sits under the notch moves down under it */
+html.rail-test{--safe-t:calc(env(safe-area-inset-top,0px) + 40px)}
+.testbar{position:fixed;left:0;right:0;top:0;z-index:160;display:flex;align-items:center;gap:8px;
+  padding:calc(env(safe-area-inset-top,0px) + 6px) 12px 6px;min-height:40px;background:var(--pop);color:var(--pop-ink);font:600 13px/1.2 var(--body)}
+.testbar .tb-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.testbar button{flex:none;border:0;border-radius:999px;padding:6px 12px;font:600 13px/1 var(--body);background:rgba(255,255,255,.2);color:inherit;cursor:pointer}
+.testbar button.tb-exit{background:var(--pop-ink);color:var(--pop)}
+.testbar button:disabled{opacity:.6}
 html.signed-out nav.tabs,html.signed-out .mast .gear{display:none}
 html:not(.rail-owner) body{padding-top:var(--safe-t)}
 .btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
@@ -1146,7 +1159,7 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
 <script src="guess.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.09-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.09-b";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
 // Ties and belts only show up as filters once someone owns one.
 const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
@@ -1860,6 +1873,7 @@ function render() {
   if (tab !== "settings") lastTab = tab;
   document.documentElement.classList.toggle("signed-out", !configured());   // nothing behind the tabs yet: hide them
   document.documentElement.classList.toggle("rail-owner", !!((!isAccount() && cfg.token) || cfg.me?.owner));
+  testBar();
   document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
   const bd = $("#hbdg"); if (bd) bd.textContent = S.log ? (hamperCount() || "") : "";
   const v = $("#view");
@@ -1868,7 +1882,7 @@ function render() {
   v.innerHTML = ({today:viewToday, closet:viewCloset, hamper:viewHamper, worn:viewWorn, settings:viewSettings, me:viewMe, friend:viewFriend}[tab])() + fbLink();
   if (tab === "today") mountLooks();
   opened.forEach(c => { const d = c && v.querySelector("details." + c.split(" ")[0]); if (d) d.open = true; });
-  if (tab === "settings") { if (!(cfg.session && cfg.me)) mountGsi(); else if (cfg.me.owner && invites === null) { invites = {invites: null}; loadInvites(); } }
+  if (tab === "settings") { if (!(cfg.session && cfg.me)) { if (!isTest()) mountGsi(); } else if (cfg.me.owner && invites === null) { invites = {invites: null}; loadInvites(); } }
   watchBob();
   setSync();
   chrome();
@@ -2364,9 +2378,11 @@ function viewSettings() {
     acct = `<h2 class="sect">Account</h2><p>Signed in as <b>${esc(me.name)}</b> (${esc(me.email)})${ownerOnToken ? ". Your closet still syncs through your GitHub token below." : ""}</p>
       ${socialOn() ? `<div class="actions"><button class="btn" data-tab="me">${ICON.people} Profile and friends</button></div>` : ""}
       <div class="actions">${ownerOnToken ? "" : `<button class="btn ghost" data-act="export">Download my data</button>`}<button class="btn ghost" data-act="signout">Sign out</button></div>
-      ${me.owner ? invitesHtml() + codesHtml() + reportsHtml() : ""}
+      ${me.owner ? testHtml() + invitesHtml() + codesHtml() + reportsHtml() : ""}
       ${ownerOnToken ? "" : `<details class="zap"><summary>Delete my account</summary><p>This removes your closet, fit log, hamper, photos, profile and friends from The Rail for good. Download your data first if you want a copy.</p>
         <button class="btn" data-act="delete-acct">Delete everything</button></details>`}`;
+  } else if (isTest()) {   // never offer Google sign-in inside test mode: it would bring the real account in here
+    acct = `<h2 class="sect">Test user</h2><p>This test session has ended. Start a new one from the bar at the top, or exit back to your closet.</p>`;
   } else {
     acct = `<h2 class="sect">${configured() ? "Sign in" : "Welcome"}</h2><p>The Rail plans outfits from the clothes you actually own. You photograph your pieces, and each morning it suggests fits and keeps track of what's in the wash.</p>
       <p>It's in early testing, so new accounts need an invite code. Already have an account? Leave the code blank.</p>
@@ -2376,7 +2392,7 @@ function viewSettings() {
   }
   // The GitHub-token path is the owner's alone; strangers never need to see it. It shows if this phone already has a
   // token, or with #owner on the address.
-  const showGh = (!isAccount() || !me) && (!!cfg.token || configured() && !isAccount() || /owner/.test(location.hash));
+  const showGh = !isTest() && (!isAccount() || !me) && (!!cfg.token || configured() && !isAccount() || /owner/.test(location.hash));
   return mast("The Rail", configured() ? "Settings" : "The Rail") + `<div class="settings">${configured() && S.wardrobe ? rulesHtml() : ""}${acct}
     ${showGh ? `<details class="gh"${!isAccount() && configured() ? " open" : ""}><summary>Owner: connect with a GitHub token</summary>
     <p>The owner's closet, fit log and mirror pics live in a private GitHub repo. This phone needs a fine-grained token with <code>Contents: Read and write</code> on that repo only. It's stored on this device and sent only to GitHub.</p>
@@ -2482,6 +2498,85 @@ function resetLocal() {   // a different person (or storage) on this phone: drop
   Object.assign(SO, {me: null, link: "", mine: [], lists: null, view: null, viewing: "", err: ""}); ls("rail.pub", null);
   try { caches.delete("rail-private"); caches.delete(OUTBOX); caches.delete(BATCH_CACHE); } catch {}
   try { localStorage.removeItem("rail.batch"); } catch {}
+}
+/* ---------------- test user (owner only) ----------------
+   "Try it as a new user" in Settings swaps this phone over to the owner's test account (a separate, blank account on
+   the Worker, see /owner/testuser): empty closet, first-run setup, no friends, the tester's view of everything. The
+   owner's own state (every rail.* key in localStorage) is set aside in REAL_KEY first and put back on exit, so nothing
+   of his is read or written while testing. The Worker can't send the test account's files to his GitHub repo either.
+   Caches shared by both (photos, outbox, batch shots) are keyed by random paths; only the test session's own entries
+   are dropped on the way out. */
+const REAL_KEY = "railreal";   // must not start with "rail." (those are the keys that get swapped)
+const isTest = () => !!cfg.test;
+const canTest = () => !isTest() && !!cfg.session && !!cfg.me?.owner;
+function railKeys() { const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith("rail.")) ks.push(k); } return ks; }
+function realSession() { try { return JSON.parse(JSON.parse(localStorage.getItem(REAL_KEY)).keys["rail.cfg"]).session || ""; } catch { return ""; } }
+async function testAccount(fresh, session) {   // -> {token, me} for the owner's test account
+  const res = await fetch(RAIL_API + "/owner/testuser", {method: "POST", cache: "no-store", headers: {Authorization: `Bearer ${session}`, "Content-Type": "application/json"}, body: JSON.stringify({fresh: !!fresh})}).catch(() => null);
+  if (!res) throw new Error("You're offline. Try again when you're back online.");
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(res.status === 401 ? "Your sign-in ran out. Sign in again first." : j.error || "Couldn't open the test user");
+  return j;
+}
+function testCfg(j) { return {mode: "account", session: j.token, me: j.me, test: true}; }
+async function testClean() {   // this test session's photos and batch shots out of the shared caches
+  const paths = new Set();
+  JSON.stringify([S.wardrobe, S.log, queue]).replace(/photos\/[A-Za-z0-9._\/-]+\.(?:jpg|png|webp)/g, m => paths.add(m));
+  try {
+    const [pc, oc, bc] = await Promise.all(["rail-private", OUTBOX, BATCH_CACHE].map(n => caches.open(n)));
+    await Promise.all([...paths].flatMap(p => [pc.delete(new Request(`/__private/${p}`)), oc.delete(new Request(`/__outbox/${p}`))])
+      .concat(BT.shots.flatMap(b => [bc.delete(bKey(b.id, "jpg")), bc.delete(bKey(b.id, "cut"))])));
+  } catch {}
+}
+async function testEnter(fresh) {
+  if (!canTest()) return toast("Sign in with Google first");
+  if (localStorage.getItem(REAL_KEY)) return toast("A test session is already set aside. Reload the app.");
+  if (queue.length) { await flush(); if (queue.length) return toast(`${queue.length} change(s) haven't synced yet. Get online first.`); }
+  if (BT.running) return toast("Wait for the photos you're adding to finish first");
+  const j = await testAccount(fresh, cfg.session);
+  const keep = {}; railKeys().forEach(k => { keep[k] = localStorage.getItem(k); });
+  localStorage.setItem(REAL_KEY, JSON.stringify({at: Date.now(), keys: keep}));   // throws if storage is full: nothing changed yet
+  if (localStorage.getItem(REAL_KEY) === null) throw new Error("Couldn't set your closet aside");
+  railKeys().forEach(k => localStorage.removeItem(k));
+  localStorage.setItem("rail.cfg", JSON.stringify(testCfg(j)));
+  location.replace(location.pathname);
+}
+async function testRestart() {   // a brand-new test user again, without leaving test mode
+  const j = await testAccount(true, realSession());
+  await testClean();
+  railKeys().forEach(k => localStorage.removeItem(k));
+  localStorage.setItem("rail.cfg", JSON.stringify(testCfg(j)));
+  location.replace(location.pathname);
+}
+async function testExit() {
+  await testClean();
+  const raw = localStorage.getItem(REAL_KEY);
+  let keep = null; try { keep = JSON.parse(raw).keys; } catch {}
+  railKeys().forEach(k => localStorage.removeItem(k));
+  if (keep) Object.entries(keep).forEach(([k, v]) => localStorage.setItem(k, v));
+  localStorage.removeItem(REAL_KEY);
+  location.replace(location.pathname);
+}
+function testBar() {
+  let el = document.getElementById("testbar");
+  if (!isTest()) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement("div"); el.id = "testbar"; el.className = "testbar"; el.setAttribute("role", "status");
+    el.innerHTML = `<span class="tb-t">Test user. Your closet is set aside.</span><button type="button" data-tb="restart">Start over</button><button type="button" class="tb-exit" data-tb="exit">Exit</button>`;
+    el.addEventListener("click", async e => {
+      const b = e.target.closest("[data-tb]"); if (!b) return;
+      if (b.dataset.tb === "restart" && b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Wipe it?"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "Start over"; }, 4000); return; }
+      el.querySelectorAll("button").forEach(x => { x.disabled = true; });
+      try { await (b.dataset.tb === "exit" ? testExit() : testRestart()); }
+      catch (err) { el.querySelectorAll("button").forEach(x => { x.disabled = false; }); toast(err.message); }
+    });
+    document.body.prepend(el);
+  }
+  document.documentElement.classList.add("rail-test");
+}
+function testHtml() {
+  return `<h2 class="sect">Try it as a new user</h2><p>Opens The Rail the way a new tester sees it: an empty closet, first-run setup, no friends. It's a separate test account, so nothing you do there touches your closet, and it doesn't count toward tester seats or photo space. A bar at the top takes you back.</p>
+    <div class="actions"><button class="btn primary" data-act="test-start" data-fresh="1">Start as a new user</button><button class="btn ghost" data-act="test-start">Pick up the last test</button></div>`;
 }
 let gsiLoading = null;
 /* Google sign-in has two ways in. Elsewhere: Google's own button, which signs in in a popup. In an iPhone home-screen app
@@ -3845,6 +3940,12 @@ document.addEventListener("click", async e => {
   if (act === "add-bunch") return batchStart();
   if (act === "g-redirect") return googleRedirect();
   if (act === "batch-review") return BT.shots.length ? batchReview() : render();
+  if (act === "test-start") {
+    a.disabled = true;
+    try { await testEnter(a.dataset.fresh === "1"); } catch (err) { toast(err.message); }
+    a.disabled = false; return;
+  }
+  if (act === "signout" && isTest()) return testExit();   // signing out of the test user = back to your own closet
   if (act === "signout") {
     if (queue.length && isAccount()) return toast(`${queue.length} change(s) haven't synced yet. Get online first.`);
     try { window.google?.accounts?.id?.disableAutoSelect(); } catch {}
@@ -3863,6 +3964,7 @@ document.addEventListener("click", async e => {
   if (act === "delete-acct") {
     if (a.dataset.armed !== "1") { a.dataset.armed = "1"; a.textContent = "Tap again to delete for good"; a.classList.add("danger"); return; }
     a.disabled = true;
+    if (isTest()) { try { await API.json("/me", "DELETE"); } catch (err) { a.disabled = false; return toast(err.message); } return testExit(); }
     try { await API.json("/me", "DELETE"); Object.assign(cfg, {session: "", me: null}); ls("rail.cfg", cfg); resetLocal(); render(); toast("Account deleted"); }
     catch (err) { a.disabled = false; toast(err.message); }
     return;
