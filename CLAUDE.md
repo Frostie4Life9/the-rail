@@ -17,6 +17,7 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   (wore vs. the piece put back, weight 4) and choices (wore vs. passed, 1.5) feed `engine-train.mjs` and `personalize()`.
   The number to watch is "held-out YOUR CHOICES" in engine-train; one-swap is synthetic (a random swap is often just
   as good a fit, so its ceiling is well under 100%). Nov 28 2026: 26 choice pairs, hand weights 54%, roughly a coin flip.
+- Open animation (since 2026.12.09-b, `#intro` right after `<body>`): inline SVG + CSS, the icon's flat lay (pants, sneakers, tee, cap) drops piece by piece onto violet paper like landing on a bed, then the r badge lifts off the tee and flies to the top-left corner (`.flyr`, Web Animations) while the paper fades into the app booting underneath, ~2.2 s. Cold start only (sessionStorage `rail.intro`; skipped on reloads, the update bar's `?v=`, a Google sign-in return, reduced motion, and `navigator.webdriver` so other tests never see it; `?intro` forces it). Tap skips; it removes itself after 2.8 s regardless. Test: `node test/intro.mjs [out]`.
 - `sw.js` — offline shell + tile cache. `tiles/` — the original item photos, named by tag code (kept as
   sources). `cut/` — the same photos with the background removed (transparent WebP); the app shows `cut/`
   for any `tiles/` path and so does `rail.py sheet`. A new tile needs a matching `cut/<name>.webp`.

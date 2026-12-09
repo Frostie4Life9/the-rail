@@ -798,6 +798,112 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
 <!-- /suite:css -->
 </head>
 <body>
+<!-- open animation: plays once per cold start (see the script right after it). Pure CSS + inline SVG, no assets.
+     The icon's flat lay drops onto the violet paper piece by piece, then the r badge lifts off the tee into the corner. -->
+<style>
+#intro{position:fixed;inset:0;z-index:1000;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#intro[hidden]{display:none}
+#intro .paper{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(120% 90% at 30% 8%,#5E4D9E 0%,#47387F 45%,#2C2152 100%)}
+#intro .stage{width:min(94vw,440px);height:auto;overflow:visible;animation:in-bed .4s ease-out .7s}
+#intro .pc{transform-box:fill-box;transform-origin:50% 50%;opacity:0;animation:in-drop .52s cubic-bezier(.3,.75,.35,1) var(--d) forwards}
+#intro.out .paper{animation:in-fade .34s ease-in forwards}
+#intro .flyr{position:absolute;left:calc(16px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));width:40px;height:40px;
+  visibility:hidden;transform-origin:0 0;filter:drop-shadow(0 3px 5px rgba(15,8,35,.35))}
+#intro .flyr svg{width:100%;height:100%;display:block}
+#intro.gone .flyr{transition:opacity .22s ease-in,transform .22s ease-in;opacity:0;transform:scale(.8)}
+#intro.skip{transition:opacity .16s ease-out;opacity:0}
+@keyframes in-drop{0%{opacity:0;transform:translateY(-34px) scale(1.4) rotate(var(--r,-8deg))}
+  30%{opacity:1}68%{transform:translateY(0) scale(.965) rotate(0)}84%{transform:scale(1.012)}100%{opacity:1;transform:none}}
+@keyframes in-bed{0%,100%{transform:scale(1)}35%{transform:scale(.988)}}
+@keyframes in-fade{to{opacity:0}}
+@media (prefers-reduced-motion:reduce){#intro{display:none}}
+</style>
+<div id="intro" hidden aria-hidden="true">
+ <div class="paper">
+  <svg class="stage" viewBox="0 0 1024 1024" role="presentation">
+   <defs>
+    <filter id="in-sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#120A28" flood-opacity=".45"/></filter>
+    <linearGradient id="in-cloth" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E9E4F2"/></linearGradient>
+    <linearGradient id="in-lav" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#BCAEF2"/><stop offset="1" stop-color="#A090E0"/></linearGradient>
+    <linearGradient id="in-coral" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F49A6C"/><stop offset="1" stop-color="#E27B4E"/></linearGradient>
+    <g id="in-shoe">
+     <path d="M8 104H334Q348 106 342 118L334 128H22Q4 128 6 114Z" fill="#EF8A5B"/>
+     <path d="M8 96H336V110H8Z" fill="#fff"/>
+     <path d="M20 98V34Q22 12 58 12L132 16Q172 30 222 60L300 72Q338 80 336 98Z" fill="url(#in-cloth)"/>
+     <path d="M20 98V34Q22 12 58 12L66 12V98Z" fill="#EF8A5B"/>
+     <path d="M88 74Q160 52 244 76" fill="none" stroke="#EF8A5B" stroke-width="11" stroke-linecap="round"/>
+     <path d="M132 22L208 58" fill="none" stroke="#C9C3D6" stroke-width="5" stroke-dasharray="2 14" stroke-linecap="round"/>
+     <path d="M14 116H332" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 6" opacity=".7"/>
+    </g>
+   </defs>
+   <g class="pc" style="--d:0s;--r:7deg"><g filter="url(#in-sh)" transform="rotate(-3 700 680)">
+    <path d="M592 428L806 420L878 912Q820 926 764 924L708 622L690 934Q630 940 572 936Z" fill="url(#in-lav)" stroke="url(#in-lav)" stroke-width="14" stroke-linejoin="round"/>
+    <path d="M590 470L808 462" stroke="#9483D6" stroke-width="3" fill="none"/>
+    <circle cx="668" cy="452" r="9" fill="#EDE8FA"/>
+    <path d="M700 470L704 600M740 470Q750 520 800 512M626 520L600 900M822 520L856 890" stroke="#CFC4F6" stroke-width="3" fill="none" stroke-dasharray="7 6"/>
+    <path d="M574 890Q630 896 690 892M766 884Q820 880 874 872" stroke="#D3C9F7" stroke-width="4" fill="none"/>
+   </g></g>
+   <g class="pc" style="--d:.1s;--r:-10deg"><g filter="url(#in-sh)" transform="translate(78 676) rotate(6 170 70)"><use href="#in-shoe"/></g></g>
+   <g class="pc" style="--d:.18s;--r:9deg"><g filter="url(#in-sh)" transform="translate(106 786) rotate(5 170 70)"><use href="#in-shoe"/></g></g>
+   <g class="pc" style="--d:.3s;--r:-9deg"><g filter="url(#in-sh)" transform="translate(118 40) rotate(-3 120 110) scale(2.6)">
+    <path d="M95 20C103 33 137 33 145 20L186 33L222 73L199 98L179 84L181 199Q120 204 61 199L63 84L41 98L18 73L54 33Z" fill="url(#in-cloth)" stroke="url(#in-cloth)" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M93 19C102 37 138 37 147 19" fill="none" stroke="#EF8A5B" stroke-width="7" stroke-linecap="round"/>
+    <path d="M70 190Q120 194 172 190M30 80L46 94M210 80L194 94" fill="none" stroke="#C9C3D6" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/>
+    <circle cx="120" cy="96" r="30" fill="none" stroke="#D6D0E2" stroke-width="1.6" stroke-dasharray="4.2 3.6"/>
+    <g class="badge" id="in-badge">
+     <circle cx="120" cy="96" r="35" fill="#3A2A63"/>
+     <circle cx="120" cy="96" r="29" fill="none" stroke="#B9B0CF" stroke-width="1.8" stroke-dasharray="4.2 3.6"/>
+     <path transform="translate(106.8 111.5) scale(.0755 -.0755)" fill="#fff" d="M38 0V412H152L160 292L159 203V0ZM159 171 156 263Q156 283 163.5 308.5Q171 334 188.5 357.5Q206 381 237.5 396.5Q269 412 315 412H327V278H314Q274 278 244.5 273.5Q215 269 196.5 257.0Q178 245 168.5 224.0Q159 203 159 171Z"/>
+    </g>
+   </g></g>
+   <g class="pc" style="--d:.45s;--r:16deg"><g filter="url(#in-sh)" transform="translate(800 210) rotate(22)">
+    <path d="M-112 26Q-104 -92 0 -98Q104 -92 112 26Z" fill="url(#in-coral)"/>
+    <path d="M0 -96V24M-56 -78Q-74 -30 -70 24M56 -78Q74 -30 70 24" stroke="#D06C42" stroke-width="3" fill="none" stroke-dasharray="7 6"/>
+    <path d="M-30 24Q60 8 140 34Q160 52 150 76Q60 58 -30 46Z" fill="#E27B4E"/>
+    <circle cx="0" cy="-96" r="11" fill="#E27B4E"/>
+   </g></g>
+  </svg>
+ </div>
+ <div class="flyr"><svg viewBox="85 61 70 70"><circle cx="120" cy="96" r="35" fill="#3A2A63"/>
+     <circle cx="120" cy="96" r="29" fill="none" stroke="#B9B0CF" stroke-width="1.8" stroke-dasharray="4.2 3.6"/>
+     <path transform="translate(106.8 111.5) scale(.0755 -.0755)" fill="#fff" d="M38 0V412H152L160 292L159 203V0ZM159 171 156 263Q156 283 163.5 308.5Q171 334 188.5 357.5Q206 381 237.5 396.5Q269 412 315 412H327V278H314Q274 278 244.5 273.5Q215 269 196.5 257.0Q178 245 168.5 224.0Q159 203 159 171Z"/></svg></div>
+</div>
+<script>/* Open animation: only on a cold start. Skipped for reduced motion, reloads (incl. the update bar's ?v=),
+   a Google sign-in coming back, anything already shown this session, and automated tests (unless ?intro). Never
+   blocks anything: the app boots underneath, a tap skips, and it removes itself after 2.8 s whatever happens. */
+(function(){
+  var el = document.getElementById("intro"); if (!el) return;
+  try {
+    var q = location.search, h = location.hash, force = /[?&]intro\b/.test(q);
+    var nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+    var skip = (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) || !force && (
+      navigator.webdriver || sessionStorage.getItem("rail.intro") ||
+      (nav && nav.type !== "navigate") || /[?&]v=\d+/.test(q) || /id_token=|[&#]state=/.test(h));
+    sessionStorage.setItem("rail.intro", "1");
+    if (skip) { el.remove(); return; }
+  } catch (e) { el.remove(); return; }
+  el.hidden = false;
+  var T = [], later = function(f, ms){ T.push(setTimeout(f, ms)); };
+  var done = function(){ T.forEach(clearTimeout); if (el.parentNode) el.remove(); };
+  el.addEventListener("pointerdown", function(){ el.classList.add("skip"); setTimeout(done, 180); });
+  // The r badge lifts off the tee and flies to the top-left corner, where it sits as the logo while the paper fades.
+  later(function(){
+    try {
+      var from = document.getElementById("in-badge").getBoundingClientRect(), fly = el.querySelector(".flyr"), to = fly.getBoundingClientRect();
+      if (!from.width || !fly.animate) throw 0;
+      var s = from.width / to.width, dx = from.left - to.left, dy = from.top - to.top;
+      var at = function(x, y, k, r){ return "translate(" + x + "px," + y + "px) scale(" + k + ") rotate(" + r + "deg)"; };
+      document.getElementById("in-badge").style.visibility = "hidden"; fly.style.visibility = "visible";
+      fly.animate([{ transform: at(dx, dy, s, -3) }, { transform: at(dx - 6, dy - 26, s * 1.14, -10), offset: .22 }, { transform: at(0, 0, 1, 0) }],
+        { duration: 560, easing: "cubic-bezier(.55,0,.2,1)", fill: "forwards" });
+    } catch (e) {}
+  }, 1080);
+  later(function(){ el.classList.add("out"); }, 1640);
+  later(function(){ el.classList.add("gone"); }, 1960);
+  later(done, 2200);
+  setTimeout(done, 2800);
+})();</script>
 <!-- suite:bar -->
 <nav class="sx-bar" style="--app:var(--sx-rail)" data-app="rail" aria-label="Your apps"><div class="sx-in">
   <div class="sx-id"><img class="sx-tile" src="icons/rail-180.png?v=1" alt="" width="32" height="32"><span class="sx-name">Rail</span></div>
