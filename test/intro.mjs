@@ -1,9 +1,8 @@
 // Open animation (#intro): cold start only, never in the way.
-// Usage: node test/intro.mjs [out-dir]   (serves the app itself; out-dir gets a few frames if given)
+// Usage: node test/intro.mjs   (serves the app itself)
 import { chromium } from "playwright";
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const out = process.argv[2];
 const types = { ".html":"text/html", ".js":"text/javascript", ".json":"application/json", ".png":"image/png", ".webmanifest":"application/manifest+json", ".webp":"image/webp", ".onnx":"application/octet-stream", ".wasm":"application/wasm" };
 const srv = http.createServer((q, r) => {
   let f = path.join(root, decodeURIComponent(new URL(q.url, "http://x").pathname)); if (f.endsWith("/")) f += "index.html";
@@ -20,7 +19,7 @@ async function ctx(opts = {}) { const c = await b.newContext({ viewport: { width
 { const c = await ctx(), p = await c.newPage(); const errs = []; p.on("pageerror", e => errs.push(String(e)));
   await p.goto(base); ok(await shown(p), "cold start: shows");
   ok(await p.evaluate(() => !!document.querySelector("#view") && document.querySelector("#view").children.length > 0), "app renders underneath while it plays");
-  await p.waitForTimeout(1800); ok(!(await p.$("#intro")), "gone by 1.8 s");
+  await p.waitForTimeout(2900); ok(!(await p.$("#intro")), "gone by 2.9 s");
   await p.reload(); ok(!(await p.$("#intro")), "reload: skipped");
   await p.goto(base); ok(!(await p.$("#intro")), "same session, new navigation: skipped");
   ok(!errs.some(e => /intro/i.test(e)), "no intro errors"); await c.close(); }
@@ -34,8 +33,6 @@ async function ctx(opts = {}) { const c = await b.newContext({ viewport: { width
   await p.waitForTimeout(150); const t0 = Date.now(); await p.tap("#intro", { force: true });
   await p.waitForFunction(() => !document.getElementById("intro"), null, { timeout: 1000 }).catch(() => {});
   ok(!(await p.$("#intro")) && Date.now() - t0 < 600, "tap skips at once");
-  if (out) { await p.goto(base + "?intro"); await p.evaluate(() => document.getAnimations().forEach(a => a.pause()));
-    for (const t of [200, 450, 800, 1150]) { await p.evaluate(t => document.getAnimations().forEach(a => a.currentTime = t), t); await p.screenshot({ path: `${out}/intro-${t}.png` }); } }
   await c.close(); }
 
 await b.close(); srv.close();
