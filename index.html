@@ -628,7 +628,7 @@ html.scrolled .fab::after{content:"";display:none}
 body:has(#view .fab) .toast{bottom:calc(152px + var(--safe-b))}
 body:has(#view .fab) .fb-end{margin-bottom:64px}
 </style>
-<!-- suite:css v11 · shared by Kitchen, Grocery, Lift, DishLog, Protocol, Rail, Game Log, Playback — edit tools/suite.py in the kitchen repo, not here -->
+<!-- suite:css v12 · shared by Kitchen, Grocery, Lift, DishLog, Protocol, Rail, Game Log, Playback — edit tools/suite.py in the kitchen repo, not here -->
 <style id="suite-css">
 /* App colors come from each app's home-screen icon, so the bar, the icon and
    the page all agree. The tab for every app carries its own color, so the
@@ -794,6 +794,42 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
 @media (prefers-reduced-motion:reduce){ .sx-ipop{animation:none} }
 @media print{ .sx-ideas{display:none} }
 
+/* ---- tucked bar: hidden behind a pull-out tab (bar.sx-tuck) ---- */
+.sx-pull{display:none}
+/* the bar keeps only the phone's status-bar strip in the page; the row itself becomes a drawer */
+:root:has(.sx-bar.sx-tuck){ --sx-barh:env(safe-area-inset-top,0px); }
+.sx-bar.sx-tuck{position:relative!important;top:auto!important;z-index:80;height:env(safe-area-inset-top,0px);min-height:0;
+  background:transparent!important;border-bottom:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  box-shadow:none!important;view-transition-name:none}
+/* 24px of extra paper above the row, so the springy drop never shows a gap at the top */
+.sx-tuck .sx-in{position:fixed;top:-24px;left:0;right:0;max-width:none;min-height:0;z-index:1;
+  padding-top:calc(32px + env(safe-area-inset-top,0px));
+  background:color-mix(in srgb,var(--sx-paper) 90%,transparent);
+  -webkit-backdrop-filter:saturate(1.4) blur(16px);backdrop-filter:saturate(1.4) blur(16px);
+  border-bottom:1px solid var(--sx-line);box-shadow:0 16px 40px -18px rgba(0,0,0,0);
+  transform:translateY(-101%);visibility:hidden;
+  transition:transform .34s var(--sx-ease-in),box-shadow .34s ease,visibility 0s linear .34s}
+@media (min-width:900px){ .sx-tuck .sx-in{padding-bottom:10px} }
+.sx-tuck.sx-open .sx-in{transform:none;visibility:visible;box-shadow:0 16px 40px -18px rgba(0,0,0,.5);
+  transition:transform .46s cubic-bezier(.2,.9,.25,1.08),box-shadow .46s ease,visibility 0s}
+/* the tab: a little glass lip hanging from the top edge, the arrow in the app's color */
+.sx-tuck .sx-pull{display:grid;place-items:center;position:fixed;left:50%;top:env(safe-area-inset-top,0px);z-index:2;
+  width:46px;height:20px;margin:0 0 0 -23px;padding:0;box-sizing:border-box;
+  border:1px solid var(--sx-line);border-top:0;border-radius:0 0 13px 13px;
+  background:color-mix(in srgb,var(--sx-paper) 80%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  color:var(--app);cursor:pointer;opacity:.78;-webkit-tap-highlight-color:transparent;view-transition-name:sx-pull;
+  transform:translateY(var(--sx-py,0px));
+  transition:transform .34s var(--sx-ease-in),opacity .2s var(--sx-ease),background-color .2s var(--sx-ease)}
+.sx-tuck .sx-pull::before{content:"";position:absolute;inset:-6px -18px -14px}   /* a bigger target than it looks */
+.sx-tuck .sx-pull svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;
+  transition:rotate .36s var(--sx-ease)}
+.sx-tuck .sx-pull:hover,.sx-tuck .sx-pull:focus-visible,.sx-tuck.sx-open .sx-pull{opacity:1}
+.sx-tuck .sx-pull:focus-visible{outline:2px solid var(--app);outline-offset:2px}
+.sx-tuck.sx-open .sx-pull{background:var(--sx-paper);transition:transform .46s cubic-bezier(.2,.9,.25,1.08),opacity .2s,background-color .2s}
+.sx-tuck.sx-open .sx-pull svg{rotate:180deg}
+@media (prefers-reduced-motion:reduce){ .sx-tuck .sx-in,.sx-tuck .sx-pull,.sx-tuck .sx-pull svg{transition:none!important} }
+@media print{ .sx-pull{display:none!important} }
+
 </style>
 <!-- /suite:css -->
 </head>
@@ -914,7 +950,7 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
   setTimeout(done, 3000);
 })();</script>
 <!-- suite:bar -->
-<nav class="sx-bar" style="--app:var(--sx-rail)" data-app="rail" aria-label="Your apps"><div class="sx-in">
+<nav class="sx-bar sx-tuck" style="--app:var(--sx-rail)" data-app="rail" aria-label="Your apps"><button class="sx-pull" id="sx-pull" type="button" aria-label="Show your apps" title="Your apps" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5l5.5 5.5 5.5-5.5"/></svg></button><div class="sx-in">
   <div class="sx-id"><img class="sx-tile" src="icons/rail-180.png?v=1" alt="" width="32" height="32"><span class="sx-name">Rail</span></div>
   <div class="sx-tabs">
     <a class="sx-t" style="--c:var(--sx-kitchen)" href="https://frostie4life9.github.io/kitchen/index.html" title="Kitchen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h13v4a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M17 12.5h3M8 4.5c0 1.5 1.5 1.5 1.5 3M12 4.5c0 1.5 1.5 1.5 1.5 3"/></svg>Kitchen</a>
@@ -934,7 +970,7 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
     <a class="sx-cell" style="--c:var(--sx-grocery)" href="https://frostie4life9.github.io/kitchen/grocery.html"><img src="https://frostie4life9.github.io/kitchen/icons/grocery-180.png" alt="" width="54" height="54" decoding="async"><b>Grocery</b></a>
     <a class="sx-cell" style="--c:var(--sx-lift)" href="https://frostie4life9.github.io/kitchen/workout.html"><img src="https://frostie4life9.github.io/kitchen/icons/lift-180.png?v=20261021b" alt="" width="54" height="54" decoding="async"><b>Lift</b></a>
     <a class="sx-cell" style="--c:var(--sx-dishlog)" href="https://frostie4life9.github.io/kitchen/dishlog.html"><img src="https://frostie4life9.github.io/kitchen/icons/dishlog-180.png" alt="" width="54" height="54" decoding="async"><b>DishLog</b></a>
-    <a class="sx-cell" style="--c:var(--sx-protocol)" href="https://frostie4life9.github.io/daily_schedule/"><img src="https://frostie4life9.github.io/daily_schedule/apple-touch-icon.png?v=20261017p" alt="" width="54" height="54" decoding="async"><b>Protocol</b></a>
+    <a class="sx-cell" style="--c:var(--sx-protocol)" href="https://frostie4life9.github.io/daily_schedule/"><img src="https://frostie4life9.github.io/daily_schedule/apple-touch-icon.png?v=20261210c" alt="" width="54" height="54" decoding="async"><b>Protocol</b></a>
     <a class="sx-cell" style="--c:var(--sx-rail)" href="./" aria-current="page"><img src="icons/rail-180.png?v=1" alt="" width="54" height="54" decoding="async"><b>Rail</b></a>
     <a class="sx-cell" style="--c:var(--sx-gamelog)" href="https://frostie4life9.github.io/gamelog/"><img src="https://frostie4life9.github.io/gamelog/apple-touch-icon.png?v=20261021a" alt="" width="54" height="54" decoding="async"><b>Game Log</b></a>
     <a class="sx-cell" style="--c:var(--sx-playback)" href="https://frostie4life9.github.io/playback/"><img src="https://frostie4life9.github.io/playback/apple-touch-icon.png?v=20261123h" alt="" width="54" height="54" decoding="async"><b>Playback</b></a>
@@ -1097,6 +1133,41 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
     }
     if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok,fallback); else fallback();
   });
+})();
+</script>
+<script>
+(function(){ /* suite: the bar hides behind a pull-out tab */
+  var bar=document.querySelector('.sx-bar.sx-tuck'), pull=document.getElementById('sx-pull');
+  var row=bar&&bar.querySelector('.sx-in'); if(!bar||!pull||!row) return;
+  function open(){ return bar.classList.contains('sx-open'); }
+  function drop(){ /* the tab rides down to sit just under the open bar */
+    pull.style.setProperty('--sx-py',Math.max(0,row.offsetTop+row.offsetHeight-pull.offsetTop-1)+'px'); }
+  function set(o){
+    if(o===open()) return;
+    if(o) drop(); else pull.style.removeProperty('--sx-py');
+    bar.classList.toggle('sx-open',o); row.inert=!o;
+    if(o) row.removeAttribute('aria-hidden'); else row.setAttribute('aria-hidden','true');
+    pull.setAttribute('aria-expanded',o?'true':'false'); pull.setAttribute('aria-label',o?'Hide your apps':'Show your apps');
+    if(!o){ /* anything the bar had open goes away with it */
+      ['sx-gbtn','sx-ibtn'].forEach(function(id){ var b=document.getElementById(id); if(b && b.getAttribute('aria-expanded')==='true') b.click(); });
+    }
+  }
+  row.inert=true; row.setAttribute('aria-hidden','true');
+  pull.addEventListener('click',function(e){ e.stopPropagation(); set(!open()); });
+  document.addEventListener('pointerdown',function(e){
+    if(!open()) return; var t=e.target;
+    if(t.closest && t.closest('.sx-in,.sx-pull,#sx-menu,#sx-ideas')) return;
+    set(false);
+  },true);
+  /* Esc closes the app grid or Ideas first, then the bar */
+  document.addEventListener('keydown',function(e){
+    if(e.key!=='Escape' || !open()) return;
+    var m=document.getElementById('sx-menu'), i=document.getElementById('sx-ideas');
+    if((m && !m.hidden) || (i && !i.hidden)) return;
+    set(false); pull.focus();
+  },true);
+  window.addEventListener('resize',function(){ if(open()) drop(); });
+  window.addEventListener('pageshow',function(e){ if(e.persisted) set(false); });
 })();
 </script>
 <script>
@@ -1274,7 +1345,7 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
 <script src="guess.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.09-d";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.10-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
 // Ties and belts only show up as filters once someone owns one.
 const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
