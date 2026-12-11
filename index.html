@@ -1345,7 +1345,7 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
 <script src="guess.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.10-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.11-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
 // Ties and belts only show up as filters once someone owns one.
 const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
@@ -3059,7 +3059,7 @@ async function loadWx() {   // today's sheet first, then a free forecast (Open-M
 // must pass (today's challenge); title / lead = the sheet's words; challenge = id saved on the worn fit; style = start style.
 function suggestSheet(opt = {}) {
   if (!window.RailEngine) return toast("The fit engine didn't load. Reload the app.");
-  const st = {kind: new Date().getHours() < 17 ? "class" : "lounge", style: opt.style && myStyles().includes(opt.style) ? opt.style : dayStyle(), salt: 0, wx: null, src: "", preset: null, rain: null, fits: [], shown: []};
+  const st = {kind: new Date().getHours() < 17 ? "class" : "lounge", style: opt.style && myStyles().includes(opt.style) ? opt.style : dayStyle(), salt: 0, wx: null, src: "", preset: null, rain: null, fits: [], shown: [], must: opt.must || null};
   // a work style has no lounge fits, and its daytime chip reads "Work"
   const occs = () => { const work = st.style === "bizcas" || st.style === "business";
     return myOccasions().filter(o => !(work && o[0] === "lounge")).map(o => work && o[0] === "class" ? [o[0], "Work", o[2]] : o); };
@@ -3077,7 +3077,7 @@ function suggestSheet(opt = {}) {
       const occ = OCCASIONS.find(o => o[0] === st.kind) || OCCASIONS[0];
       const lau = S.laundry || DEFAULTS["laundry.json"]();   // "after the wash": the whole hamper counts as clean
       const r = RailEngine.suggest({wardrobe: S.wardrobe, log: S.log || {worn: [], planned: []}, laundry: opt.afterWash ? {...lau, last_full: "9999", dirtied: {}} : lau},
-        {today: todayStr(), weather: w, occasion: {kind: st.kind, phase: occ[2]}, n: opt.filter ? 24 : 3, salt: st.salt, exclude: st.shown, rules: engineRules(), weights: learnedWeights() || undefined, style: st.style, must: opt.must});
+        {today: todayStr(), weather: w, occasion: {kind: st.kind, phase: occ[2]}, n: opt.filter ? 24 : 3, salt: st.salt, exclude: st.shown, rules: engineRules(), weights: learnedWeights() || undefined, style: st.style, must: st.must || undefined});
       if (opt.filter) r.fits = r.fits.filter(f => opt.filter(f.items)).slice(0, 3);
       const miss = missingSlots();
       // nothing in range for a slot: the engine used the dressiest pieces there are, so name the gap
@@ -3096,12 +3096,16 @@ function suggestSheet(opt = {}) {
       sh.innerHTML = `<div class="grab"></div><h2>${esc(opt.title || "Suggest fits")}</h2><p class="lead">${opt.lead ? esc(opt.lead) + " " : ""}${esc(line)}.${opt.lead ? "" : " Built from your closet, your hamper and what you've worn lately."}</p>
         ${myStyles().length > 1 ? `<div class="filters" role="group" aria-label="Style">${myStyles().map(k => chip("style", k, styleLabel(k), st.style === k)).join("")}</div>` : ""}
         <div class="filters" role="group" aria-label="Occasion">${occs().map(([k, l]) => chip("kind", k, l, st.kind === k)).join("")}</div>
+        <div class="filters staple" role="group" aria-label="Staple a piece">${st.must && item(st.must)
+          ? `<button class="chip" aria-pressed="true" data-s="unstaple" aria-label="Remove staple: ${esc(item(st.must).name)}">Stapled: ${esc(item(st.must).name)} ✕</button>`
+          : `<button class="chip" aria-pressed="false" data-s="staple">+ Staple a piece</button>`}</div>
+        ${st.must && item(st.must) && isDirty(st.must) && !opt.afterWash ? `<p class="lead">The ${esc(lc(item(st.must).name))} is in the hamper, so these are for after the wash.</p>` : ""}
         <div class="filters" role="group" aria-label="Weather">${Object.keys(WX_PRESETS).map(k => chip("wx", k, k[0].toUpperCase() + k.slice(1), st.preset === k)).join("")}${chip("rain", "", "Rain", !!(w && w.rain >= 50))}</div>
         ${st.fits.map((f, i) => lookHtml({n: i + 1, total: st.fits.length, name: f.name, codes: bySlot(f.items), bob: false, noteLabel: "Why this works",
           note: (f.why.length ? f.why.map((x, j) => j ? x : x[0].toUpperCase() + x.slice(1)).join(". ") + "." : "") + (f.capOptional ? " Cap optional." : ""),
           acts: `<button class="btn primary big" data-s="wear" data-i="${i}">${ICON.check} Wearing this</button><button class="btn round" data-s="share" data-i="${i}" aria-label="Share this fit" title="Share this fit">${ICON.share}</button>`})).join("")}
         ${st.gap ? `<p class="lead">${esc(st.gap)}</p>` : ""}
-        ${st.repeat ? `<p class="lead">${opt.must ? `That's every fit the ${esc(String(item(opt.must)?.name || "piece").toLowerCase())} makes for this right now. Try another occasion or weather.` : "That's every fit your closet can make for this right now. Add a few more pieces for more variety."}</p>` : ""}
+        ${st.repeat ? `<p class="lead">${st.must ? `That's every fit the ${esc(String(item(st.must)?.name || "piece").toLowerCase())} makes for this right now. Try another occasion or weather.` : "That's every fit your closet can make for this right now. Add a few more pieces for more variety."}</p>` : ""}
         ${st.cold ? `<p class="lead">It's cold out and there's no clean jacket or coat in your closet yet. Add one so fits can layer up.</p>` : ""}
         ${st.problems.length ? `<p class="lead">${esc(st.problems.join(". "))}.${missingSlots().length ? "" : " Do laundry or unhide something."}</p>` : w && !st.fits.length ? `<p class="lead">${opt.filter ? "Nothing in your clean pieces meets this one for that occasion and weather. Try another." : "Nothing fits those rules right now."}</p>` : ""}
         <div class="sheet-actions"><button class="btn ghost" data-s="close">Close</button><button class="btn" data-s="again" ${st.fits.length && !st.repeat ? "" : "disabled"}>Show others</button></div>`;
@@ -3117,6 +3121,8 @@ function suggestSheet(opt = {}) {
       if (a === "style") { st.style = b.dataset.k; ls("rail.style", st.style); fixKind(); st.salt = 0; st.shown = []; redo(); return render(); }
       if (a === "wx") { st.preset = st.preset === b.dataset.k && st.wx ? null : b.dataset.k; /* no forecast to fall back on → keep it */ st.salt = 0; st.shown = []; return redo(); }
       if (a === "rain") { const w = weather(); st.rain = !(w && w.rain >= 50); st.salt = 0; st.shown = []; return redo(); }
+      if (a === "staple") { const h = sh.onclick; return pickItem(sh, null, null, code => { sh.onclick = h; if (code) { st.must = code; st.salt = 0; st.shown = []; } redo(); }, "Staple a piece"); }
+      if (a === "unstaple") { st.must = null; st.salt = 0; st.shown = []; return redo(); }
       if (a === "again") { st.shown = st.shown.concat(st.fits.map(f => f.items)).slice(-12); st.salt++; return redo(); }
       if (a === "share") { const f = st.fits[+b.dataset.i]; sh.onclick = null; return shareFit({name: f.name, codes: bySlot(f.items)}); }
       if (a === "wear") {
@@ -3384,12 +3390,12 @@ function chalShow() {
     filter: c.must ? null : codes => RailInsights.meets(railData(), c.id, codes, {usual: c.usual})});
 }
 
-function pickItem(sh, slot, current, done) {
+function pickItem(sh, slot, current, done, title) {
   let f = slot || "all";
   const paint = () => {
     const list = items().filter(i => !i.avoid && i.code !== current && (f === "all" || i.slot === f))
       .sort((a, b) => isDirty(a.code) - isDirty(b.code));
-    sh.innerHTML = `<div class="grab"></div><h2>${current ? "Swap for…" : "Add a piece"}</h2>
+    sh.innerHTML = `<div class="grab"></div><h2>${title || (current ? "Swap for…" : "Add a piece")}</h2>
       <div class="filters">${[["all", "All"], ...slotsShown()].map(([k, l]) => `<button class="chip" aria-pressed="${f === k}" data-pf="${k}">${l}</button>`).join("")}</div>
       <div class="picker">${list.map(i => `<button data-pick="${i.code}" class="${isDirty(i.code) ? "dirty" : ""}"><span class="sw" style="--fc:${fcOf(i.code)}">${img(i.photo, "", rawCls(i.photo))}</span><span>${esc(i.name)}${isDirty(i.code) ? " · hamper" : ""}</span></button>`).join("")}</div>
       <div class="sheet-actions"><button class="btn ghost" data-pb>Back</button></div>`;
