@@ -223,6 +223,31 @@ r = await call('POST', '/report', { token: ST, body: { kind: 'idea', text: 'Let 
 ok(r.s === 200, 'idea sent');
 r = await call('GET', '/reports', { token: OT });
 ok(r.j.reports[0].kind === 'idea' && r.j.reports[0].ctx.from === 'Closet', 'idea kept as an idea, with the screen it came from');
+
+// check this build: owner-only answers, one row per build+item, an older answer never overwrites a newer one
+r = await call('POST', '/owner/checks', { token: ST, body: { build: '2026.12.13-a', item: 'gear-dot', answer: 'works' } });
+ok(r.s === 403, 'a tester cannot answer checks');
+r = await call('GET', '/owner/checks', { token: ST });
+ok(r.s === 403, 'a tester cannot read checks');
+r = await call('POST', '/owner/testuser', { token: OT, body: {} });
+r = await call('GET', '/owner/checks', { token: r.j.token });
+ok(r.s === 403, 'the test user cannot read checks');
+r = await call('POST', '/owner/checks', { token: OT, body: { build: '2026.12.13-a', item: 'gear-dot', answer: 'maybe' } });
+ok(r.s === 400, 'unknown answer refused');
+r = await call('POST', '/owner/checks', { token: OT, body: { build: 'latest', item: 'gear-dot', answer: 'works' } });
+ok(r.s === 400, 'bad build id refused');
+const T0 = Date.now() - 60000;
+r = await call('POST', '/owner/checks', { token: OT, body: { build: '2026.12.13-a', item: 'answers', answer: 'broken', note: 'Note did not save', at: T0 + 2000 } });
+ok(r.s === 200, 'owner marks one broken');
+r = await call('POST', '/owner/checks', { token: OT, body: { build: '2026.12.13-a', item: 'answers', answer: 'works', at: T0 } });
+r = await call('POST', '/owner/checks', { token: OT, body: { build: '2026.12.13-a', item: 'gear-dot', answer: 'works', note: 'ignored', at: T0 + 1000 } });
+r = await call('GET', '/owner/checks', { token: OT });
+const ck = Object.fromEntries((r.j.checks || []).map(c => [c.item, c]));
+ok(r.s === 200 && r.j.checks.length === 2 && ck.answers.answer === 'broken' && ck.answers.note === 'Note did not save', 'late older answer does not overwrite a newer one');
+ok(ck['gear-dot'].answer === 'works' && ck['gear-dot'].note === '', 'works keeps no note');
+r = await call('POST', '/owner/checks', { token: OT, body: { build: '2026.12.13-a', item: 'answers', answer: 'works', at: T0 + 3000 } });
+r = await call('GET', '/owner/checks', { token: OT });
+ok(r.j.checks.find(c => c.item === 'answers').answer === 'works', 'a newer answer replaces Broken');
 r = await call('POST', '/report', { token: ST, body: { kind: 'bogus', text: 'x' } });
 r = await call('GET', '/reports', { token: OT });
 ok(r.j.reports[0].kind === 'report', 'unknown kinds are stored as problems');

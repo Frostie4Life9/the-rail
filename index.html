@@ -282,6 +282,34 @@ img{display:block;max-width:100%}
 .mini-list{margin-top:8px;color:var(--muted);font-size:14.5px;line-height:1.5}
 
 /* tab bar: a floating pill in Rail violet */
+/* check this build (owner only): gear dot, Settings list, the panel docked above the tabs, the spotlight ring */
+.gear{position:relative}
+.gear .cdot{position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:99px;background:var(--sage);box-shadow:0 0 0 2px var(--page)}
+.chk-list li{align-items:flex-start}
+.chk-list li.bad{box-shadow:inset 3px 0 0 var(--danger)}
+.chk-list li.bad .t>span:nth-child(2){color:var(--danger);font-weight:600}
+.chk-list .rep.note{color:var(--danger);font-style:italic}
+.settings .fine:empty{display:none}
+.chkp{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + var(--safe-b));z-index:70;width:min(calc(100% - 2 * var(--sx-gut,16px)), 420px);
+  background:var(--surface);border-radius:22px;padding:12px 14px 12px 16px;box-shadow:0 18px 40px -12px rgba(29,24,37,.45),inset 0 0 0 1px var(--line);
+  animation:chk-in .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes chk-in{from{opacity:0;transform:translate(-50%,16px)}}
+.chk-top{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:13px;font-weight:600}
+.chk-x{width:36px;height:36px;margin:-6px -6px -6px 0;border-radius:99px;display:grid;place-items:center;color:var(--muted)}
+.chk-x svg{width:14px;height:14px}
+.chk-t{font-size:15px;line-height:1.35;margin:4px 0 10px;color:var(--text)}
+.chk-b{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.chk-b .linkish{margin-left:auto;padding:4px 2px}
+.chkp textarea{display:block;width:100%;margin:0 0 10px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--raised);resize:none;font-size:16px}
+.chkp textarea:focus{outline:none;border-color:var(--sage)}
+.btn.primary.bad{background:var(--danger);border-color:var(--danger);color:#fff}
+html.chk-on body{padding-bottom:calc(260px + var(--safe-b))}
+html.chk-on .fab{display:none}
+html.chk-on .toast{bottom:calc(230px + var(--safe-b))}
+.chkspot{position:fixed;z-index:69;pointer-events:none;border-radius:16px;box-shadow:0 0 0 3px var(--sage),0 0 0 9px color-mix(in srgb,var(--sage) 22%,transparent)}
+.chkspot.on{animation:chk-ring 1.1s ease-in-out 3}
+@keyframes chk-ring{50%{box-shadow:0 0 0 3px var(--sage),0 0 0 16px color-mix(in srgb,var(--sage) 6%,transparent)}}
+@media (prefers-reduced-motion:reduce){.chkp,.chkspot.on{animation:none}}
 nav.tabs{position:fixed;left:0;right:0;bottom:calc(14px + var(--safe-b));z-index:20;display:flex;justify-content:center;padding:0 var(--sx-gut,16px);pointer-events:none}
 nav.tabs .in{display:flex;max-width:420px;width:100%;height:62px;border-radius:99px;background:#2A1F48;padding:0 6px;pointer-events:auto;
   box-shadow:0 14px 30px -8px rgba(42,31,72,.55)}
@@ -1345,7 +1373,19 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
 <script src="guess.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.10-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.13-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+/* Check this build (owner only). Every build adds an entry at the top with 1-3 plain-English things to try on the phone,
+   each naming the screen and control (CLAUDE.md: no build ships without them). Skyler answers Works / Broken / Skip in
+   Settings, Check this build; answers go to the Worker's checks table, where Claude reads them before new work.
+   id: short, stable, unique within the build. go: where Show me takes you: tab, sel (CSS for the control; first one on
+   screen wins), open (optional selector clicked first, e.g. a <details> summary). Keep entries for about 60 days. */
+const CHANGES = [
+  {v: "2026.12.13-a", what: "Check this build: a short owner-only list of things to try after each update.", check: [
+    {id: "gear-dot", text: "Today: the gear at the top right has a small violet dot while checks are waiting.", go: {tab: "today", sel: "#view .mast .gear"}},
+    {id: "show-me", text: "This panel: moving to this item jumped to Settings and ringed Check this build. Show me does it again.", go: {tab: "settings", sel: "#chk"}},
+    {id: "answers", text: "Settings, Check this build: answered items leave the list, Skip keeps one for later, and Broken stays in red with your note.", go: {tab: "settings", sel: "#chk-list, #chk"}},
+  ]},
+];
 const SLOTS = [["layer","Layers"],["top","Tops"],["bottom","Bottoms"],["shoes","Shoes"],["socks","Socks"],["cap","Caps"],["tie","Ties"],["belt","Belts"]];
 // Ties and belts only show up as filters once someone owns one.
 const slotsShown = () => SLOTS.filter(([k]) => !["tie", "belt"].includes(k) || items().some(i => i.slot === k));
@@ -1820,9 +1860,10 @@ const ICON = {
   prev: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>`,
   next: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`,
 };
-const GEAR = `<button class="gear" data-tab="settings" aria-label="Settings">${ICON.gear}</button>`;
+const gearBtn = () => { const n = chkLeft();
+  return `<button class="gear" data-tab="settings" aria-label="Settings${n ? `, ${n} to check` : ""}">${ICON.gear}${n ? `<i class="cdot" aria-hidden="true"></i>` : ""}</button>`; };
 // the people button (profile and friends, with a dot for requests) sits beside the gear for signed-in accounts
-const headBtns = () => (socialOn() ? `<button class="hbtn ppl" data-tab="me" aria-label="Profile and friends${inCount() ? `, ${inCount()} friend request${inCount() === 1 ? "" : "s"}` : ""}">${ICON.people}${inCount() ? `<i class="bdg">${inCount()}</i>` : ""}</button>` : "") + GEAR;
+const headBtns = () => (socialOn() ? `<button class="hbtn ppl" data-tab="me" aria-label="Profile and friends${inCount() ? `, ${inCount()} friend request${inCount() === 1 ? "" : "s"}` : ""}">${ICON.people}${inCount() ? `<i class="bdg">${inCount()}</i>` : ""}</button>` : "") + gearBtn();
 
 // Stagger the bob so pieces never move in step (seconds into the loop).
 const BOB_DELAYS = [0, -1.1, -2.3, -3.2, -0.6, -1.7, -2.8, -3.7];
@@ -2402,7 +2443,7 @@ function viewMe() {
 }
 function viewFriend() {
   const v = SO.view, back = `<button class="hbtn" data-act="so-back" aria-label="Back to friends">${ICON.prev}</button>`;
-  const head = t => `<header class="mast"><div class="row" style="justify-content:space-between">${back}<div class="right"><span id="sync" class="sync"></span>${GEAR}</div></div>
+  const head = t => `<header class="mast"><div class="row" style="justify-content:space-between">${back}<div class="right"><span id="sync" class="sync"></span>${gearBtn()}</div></div>
     <div class="big"><h1 style="${fitTitle(t)}">${esc(t)}</h1></div></header>`;
   if (!v || v.profile?.handle !== SO.viewing) return head("friends") + (v?.err ? `<div class="empty"><h3>Not here</h3>${esc(v.err)}</div>` : `<p class="k" style="margin-top:22px">Loading…</p>`);
   const p = v.profile;
@@ -2579,7 +2620,7 @@ function viewSettings() {
   // The GitHub-token path is the owner's alone; strangers never need to see it. It shows if this phone already has a
   // token, or with #owner on the address.
   const showGh = !isTest() && (!isAccount() || !me) && (!!cfg.token || configured() && !isAccount() || /owner/.test(location.hash));
-  return mast("The Rail", configured() ? "Settings" : "The Rail") + `<div class="settings">${configured() && S.wardrobe ? rulesHtml() : ""}${acct}
+  return mast("The Rail", configured() ? "Settings" : "The Rail") + `<div class="settings">${chkHtml()}${configured() && S.wardrobe ? rulesHtml() : ""}${acct}
     ${showGh ? `<details class="gh"${!isAccount() && configured() ? " open" : ""}><summary>Owner: connect with a GitHub token</summary>
     <p>The owner's closet, fit log and mirror pics live in a private GitHub repo. This phone needs a fine-grained token with <code>Contents: Read and write</code> on that repo only. It's stored on this device and sent only to GitHub.</p>
     <label class="f">GitHub owner<input id="s-owner" value="${esc(cfg.owner)}" autocapitalize="off" autocorrect="off"></label>
@@ -2764,6 +2805,134 @@ function testHtml() {
   return `<h2 class="sect">Try it as a new user</h2><p>Opens The Rail the way a new tester sees it: an empty closet, first-run setup, no friends. It's a separate test account, so nothing you do there touches your closet, and it doesn't count toward tester seats or photo space. A bar at the top takes you back.</p>
     <div class="actions"><button class="btn primary" data-act="test-start" data-fresh="1">Start as a new user</button><button class="btn ghost" data-act="test-start">Pick up the last test</button></div>`;
 }
+/* ---------------- check this build (owner only) ----------------
+   CHANGES (top of the script) lists each build's check items. Answers: "build/item" -> {answer, note, at, sent} in
+   rail.checks on the phone, and the Worker's checks table (POST /owner/checks) once the owner is signed in with Google.
+   Works clears an item, Broken keeps it flagged (in red, with the note), Skip keeps it for the next round. The gear's
+   dot counts items with no answer yet. Never shown to testers or in test mode. */
+let CHK = ls("rail.checks") || {};
+const chkOn = () => isOwnerUser() && !isTest() && configured();
+const chkKey = (v, id) => v + "/" + id;
+const chkItems = () => CHANGES.flatMap(c => (c.check || []).map(it => ({...it, v: c.v, k: chkKey(c.v, it.id), a: CHK[chkKey(c.v, it.id)] || null})));
+const chkLeft = () => chkOn() ? chkItems().filter(i => !i.a).length : 0;
+const chkCanSend = () => !!(cfg.session && cfg.me?.owner && !isTest());
+function chkHtml() {
+  if (!chkOn()) return "";
+  const all = chkItems(), open = all.filter(i => !i.a || i.a.answer !== "works"), ok = all.length - open.length;
+  const wait = Object.values(CHK).filter(a => !a.sent).length;
+  const state = i => !i.a ? "Not checked" : i.a.answer === "broken" ? "Broken" : "Skipped";
+  return `<h2 class="sect" id="chk">Check this build</h2>
+    <p>${open.length ? `Things to try from recent updates. Each one says where to look, and Show me takes you there.` : "Everything from recent updates is checked. New ones show up here after each update."}</p>
+    ${open.length ? `<ul class="inv chk-list" id="chk-list">${open.map(i => `<li class="${i.a?.answer === "broken" ? "bad" : ""}"><span class="t"><span class="rep">${esc(i.text)}</span>
+      <span>${state(i)}, ${esc(i.v)}</span>${i.a?.note ? `<span class="rep note">${esc(i.a.note)}</span>` : ""}</span>
+      ${i.a ? `<button class="btn small ghost" data-act="chk-one" data-k="${esc(i.k)}">Check again</button>` : ""}</li>`).join("")}</ul>
+      ${open.some(i => !i.a || i.a.answer === "skip") ? `<div class="actions"><button class="btn primary" data-act="chk-start">Start checking</button></div>` : ""}` : ""}
+    <p class="fine">${ok ? `${ok} confirmed working. ` : ""}${!chkCanSend() ? "Answers stay on this phone until you sign in with Google below, then Claude can read them." : wait ? `${wait} answer${wait === 1 ? "" : "s"} waiting to send.` : ""}</p>`;
+}
+async function chkSync() {   // pull answers made on another phone, then send any this phone still holds
+  if (!chkOn() || !chkCanSend()) return;
+  try {
+    const r = await API.json("/owner/checks");
+    for (const c of r.checks || []) {
+      const k = chkKey(c.build, c.item), mine = CHK[k];
+      if (!mine || (mine.sent && c.at >= mine.at) || (!mine.sent && c.at > mine.at)) CHK[k] = {answer: c.answer, note: c.note || "", at: c.at, sent: 1};
+    }
+    ls("rail.checks", CHK);
+  } catch {}
+  for (const [k, a] of Object.entries(CHK)) {
+    if (a.sent) continue;
+    const [build, item] = k.split("/");
+    try { await API.json("/owner/checks", "POST", {build, item, answer: a.answer, note: a.note || "", at: a.at}); a.sent = 1; }
+    catch (e) { if (e.status === 400) a.sent = 1; else break; }   // 400 = an old id the Worker won't take: don't retry forever
+  }
+  ls("rail.checks", CHK);
+  if (!document.getElementById("chkp")) render();
+}
+const RV = {q: [], i: 0, broken: false};
+function chkStart(keys) {
+  if (!chkOn()) return;
+  const all = chkItems();
+  RV.q = keys || [...all.filter(i => !i.a), ...all.filter(i => i.a?.answer === "skip")].map(i => i.k);
+  RV.i = 0; RV.broken = false;
+  if (!RV.q.length) return toast("Nothing left to check");
+  closeSheet(); chkPanel(); chkShow();
+}
+function chkCur() { return chkItems().find(i => i.k === RV.q[RV.i]); }
+function chkPanel() {
+  let el = document.getElementById("chkp");
+  const it = chkCur();
+  if (!it) { chkClose(); return; }
+  if (!el) {
+    el = document.createElement("section"); el.id = "chkp"; el.className = "chkp"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Check this build");
+    el.addEventListener("click", e => { const b = e.target.closest("[data-ck]"); if (b) chkAct(b.dataset.ck); });
+    document.body.appendChild(el);
+    document.documentElement.classList.add("chk-on");
+  }
+  el.innerHTML = `<div class="chk-top"><span>Check ${RV.i + 1} of ${RV.q.length}, ${esc(it.v)}</span><button type="button" class="chk-x" data-ck="close" aria-label="Stop checking">${ICON_X}</button></div>
+    <p class="chk-t">${esc(it.text)}</p>
+    ${RV.broken ? `<textarea id="chk-note" maxlength="1000" rows="2" placeholder="What went wrong? (optional)" aria-label="What went wrong"></textarea>
+      <div class="chk-b"><button type="button" class="btn small primary bad" data-ck="send">Mark broken</button><button type="button" class="btn small ghost" data-ck="back">Back</button></div>`
+    : `<div class="chk-b"><button type="button" class="btn small primary" data-ck="works">Works</button><button type="button" class="btn small" data-ck="broken">Broken</button><button type="button" class="btn small ghost" data-ck="skip">Skip</button><button type="button" class="linkish" data-ck="show">Show me</button></div>`}`;
+  if (RV.broken) $("#chk-note", el).focus();
+}
+const ICON_X = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+function chkAct(k) {
+  const it = chkCur(); if (!it) return chkClose();
+  if (k === "close") return chkClose();
+  if (k === "show") return chkShow();
+  if (k === "broken") { RV.broken = true; return chkPanel(); }
+  if (k === "back") { RV.broken = false; return chkPanel(); }
+  const answer = k === "send" ? "broken" : k;
+  const note = answer === "broken" ? ($("#chk-note")?.value || "").trim().slice(0, 1000) : "";
+  CHK[it.k] = {answer, note, at: Date.now(), sent: 0}; ls("rail.checks", CHK);
+  chkSync();
+  RV.i++; RV.broken = false;
+  if (RV.i >= RV.q.length) {
+    chkClose();
+    const left = chkItems().filter(i => !i.a || i.a.answer === "skip").length;
+    toast(left ? `Saved. ${left} still to check.` : "All checked. Thanks.");
+  } else { chkPanel(); chkShow(); }
+  render();
+}
+function chkClose() {
+  const el = document.getElementById("chkp"); if (el) el.remove();
+  document.documentElement.classList.remove("chk-on");
+  chkSpot(null);
+  if (tab === "settings") render();
+}
+// Show me: go to the item's screen and ring its control for a few seconds (follows it through scrolls and redraws).
+function chkShow() {
+  const it = chkCur(); if (!it || !it.go) return;
+  const g = it.go;
+  if (!$("#sheet").hidden) closeSheet();
+  if (g.tab && tab !== g.tab) { tab = g.tab; render(); scrollTo(0, 0); }
+  requestAnimationFrame(() => {
+    if (g.open) { const o = document.querySelector(g.open); if (o && !(o.closest("details")?.open)) o.click(); }
+    const el = chkFind(g.sel);
+    if (!el) { toast(`Look on ${TAB_NAME[g.tab] || "Settings"}`); return; }
+    el.scrollIntoView({block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+    chkSpot(g.sel);
+  });
+}
+const chkFind = sel => { try { return [...document.querySelectorAll(sel)].find(e => e.getClientRects().length && !e.closest("[inert]")) || null; } catch { return null; } };
+let spotRaf = 0, spotEnd = 0;
+function chkSpot(sel) {
+  let r = document.getElementById("chkspot");
+  cancelAnimationFrame(spotRaf);
+  if (!sel) { if (r) r.remove(); return; }
+  if (!r) { r = document.createElement("div"); r.id = "chkspot"; r.className = "chkspot"; r.setAttribute("aria-hidden", "true"); document.body.appendChild(r); }
+  r.classList.remove("on"); void r.offsetWidth; r.classList.add("on");
+  spotEnd = performance.now() + 5000;
+  const step = t => {
+    const el = chkFind(sel);
+    if (!el || t > spotEnd) { r.remove(); return; }
+    const b = el.getBoundingClientRect(), pad = 6;
+    Object.assign(r.style, {left: b.left - pad + "px", top: b.top - pad + "px", width: b.width + pad * 2 + "px", height: b.height + pad * 2 + "px"});
+    spotRaf = requestAnimationFrame(step);
+  };
+  spotRaf = requestAnimationFrame(step);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) chkSync(); });
 let gsiLoading = null;
 /* Google sign-in has two ways in. Elsewhere: Google's own button, which signs in in a popup. In an iPhone home-screen app
    the popup opens in a browser sheet that can't hand the answer back, so there it's a full-page sign-in instead
@@ -4081,6 +4250,8 @@ document.addEventListener("click", async e => {
   const a = e.target.closest("#view [data-act]"); if (!a) return;
   const plan = todayPlan(), act = a.dataset.act;
   if (act.startsWith("so-")) return socialAct(a, act);
+  if (act === "chk-start") return chkStart();
+  if (act === "chk-one") return chkStart([a.dataset.k]);
   if (act === "wear") { const f = plan.fits.find(x => x.n === +a.dataset.n); return wearSheet({date: plan.date, name: f.name, when: f.when, items: f.items, n: f.n}); }
   if (act === "share") { const f = plan.fits.find(x => x.n === +a.dataset.n); return shareFit({name: f.name, codes: f.items, date: plan.date}); }
   if (act === "share-worn") { const x = (S.log?.worn || [])[+a.dataset.i]; return x && shareFit({name: x.name, codes: x.items, date: x.date}); }
@@ -4258,6 +4429,7 @@ if (configured()) (queue.length ? flush() : pull().then(() => { online = true; r
 // Account tokens last 30 days; every visit swaps in a fresh one (and picks up name or owner changes).
 if (cfg.session) API.json("/me").then(j => { Object.assign(cfg, {session: j.token, me: j.me}); ls("rail.cfg", cfg); }).catch(e => { if (e.status === 401) render(); });
 if (socialOn()) loadSocial();
+chkSync();
 finishGoogleReturn();
 </script>
 <!-- ===== New-version bar (same idea as Kitchen, Grocery, Protocol) =====
