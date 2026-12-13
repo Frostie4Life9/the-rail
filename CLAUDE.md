@@ -6,6 +6,27 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   Versions are date-based: `YYYY.MM.DD-a` (then `-b`, `-c`… for more releases the same day). The new-version
   bar at the bottom of index.html reads `VERSION` from the live page and only shows when it's newer; test it
   with `node test/update-bar.mjs`.
+- **Check this build (Skyler's rule, since 2026.12.13-a). Two hard rules for every session:**
+  1. **Before starting new work, read Skyler's latest answers and fix anything Broken first.** Query the `checks` table in
+     the `rail` D1 database (id `821def7a-20ee-486c-af6a-ae1cdfe2f67f`): `SELECT build, item, answer, note, datetime(at/1000,'unixepoch') AS at FROM checks ORDER BY at DESC LIMIT 30`.
+     Ways in: the Cloudflare connector (`mcp__Cloudflare_API__d1_studio` with that database id, or `execute` →
+     `POST /accounts/{accountId}/d1/database/<id>/query` with `{sql}`); `npx wrangler d1 execute rail --remote --command "<sql>"`
+     with a Cloudflare token; or the nightly backup (`db/checks.json` on the `backup-<weekday>` branches of the-rail-data).
+     `answer` is works | broken | skip; `note` is Skyler's text for Broken; `build` + `item` match `CHANGES` in index.html.
+     A Broken item stays Broken until Skyler answers it again, so the fix build adds its own check item for the fix.
+     Skipped and unanswered items are just not checked yet: mention them, don't fix blind.
+  2. **No build ships without 1-3 check items.** Add an entry at the top of `CHANGES` (right above `SLOTS` in index.html):
+     `{v: VERSION, what: "one line", check: [{id, text, go: {tab, sel, open?}}]}`. `text` is plain English naming the exact
+     screen and control ("Closet, a piece's sheet: Style it opens Suggest fits built around that piece"). `id` is short
+     kebab-case, unique in the build. `go.tab` is today | closet | hamper | worn | settings | me; `go.sel` is a CSS selector
+     for the control (first visible match is ringed); `go.open` is optional, clicked first. Make sure the selector exists
+     on that screen for the owner. `node test/checks.mjs <data> <out>` checks the newest entry has 1-3 items and walks the
+     flow. Drop entries older than ~60 days once answered. Report the check items in the write-up you give Skyler.
+  How it works: owner only (`chkOn()`: owner, not test mode; testers never see it or call the endpoint). The gear gets a
+  violet dot while items have no answer; Settings → Check this build lists open items and "Start checking" opens a panel
+  docked above the tabs (Works / Broken + optional note / Skip / Show me, which switches tab and rings the control).
+  Answers live in `rail.checks` on the phone and go to the Worker (`GET|POST /owner/checks`, owner only, last answer per
+  build+item wins, a late older answer never overwrites a newer one) once the owner is signed in with Google.
 - `engine.js` — the free in-app fit engine ("Suggest fits"; no AI). A linear model over named features: `PRIOR` (hand)
   + `TUNED` (learned). Retrain after a few weeks of new fits: `node test/engine-train.mjs <the-rail-data> --write`
   (5-fold by-day cross-validation, then writes TUNED). `FIXED` weights (rotation, safety, church formality) are policy
