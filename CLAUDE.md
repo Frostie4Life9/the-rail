@@ -106,7 +106,11 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   the paper it found and cropped to the piece (`cropOf`). The model runs in ONNX Runtime's proxy worker so the page never
   freezes (falls back to a fresh main-thread copy, `?direct`, if the worker can't start). Until the model loads, or if it
   fails or takes >4 s a run 3 times, the fallback is a fixed dashed outline per type
-  (`SIL`, 300x400 frame) and a fixed paper box. `photo.js` (pure functions, `RailPhoto`) white-balances
+  (`SIL`, 300x400 frame) and a fixed paper box. Print fix (2026.12.13-b): U²-Net-p is a saliency model and can lock onto a
+  bright print on a dark tee (a tester's navy "USA" tee came out as just the letters). `RailCut.widen(img, m)` learns the floor
+  colour from the frame border and grows the mask to the whole not-floor blob it sits in (holes filled), only when the
+  model's mask is under 80% of that blob and the blob stays off the border; used by the live guide and `RailCut.cut`.
+  Test fixture: `test/fixtures/print-tee-on-carpet.jpg` (in `test/cutout.mjs`). `photo.js` (pure functions, `RailPhoto`) white-balances
   each shot from that paper (reads the brightest cluster in the box so half-covered paper still works, falls back to a gentle ±4% gray-world and says "approximate"; a shadow toe keeps near-blacks from being lifted or tinted), lets you tap anything white
   to re-fix, and the shot is cropped to the outline (`FRAME.garment`). Library photos: no outline/crop, tap-to-fix.
   Items record `colour_ref` (paper / tap / auto); `uncalibrated` is true for auto. Colour is measured, not just typed
@@ -160,7 +164,10 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   (`batchReview()`): the guess is the first type chip, alternatives one tap away, tap the photo to rename / recolour / keep
   background / set dressiness, "Same as the one before?" flags doubles, Save all runs one `addItem` per piece.
   Type guessing (`guess.js`, `RailGuess`): shape features of the cut-out's alpha + nearest neighbours among the owner's 67
-  cut-outs (packed into guess.js). Leave-one-out: right category 90%, exact type 76%, true type among the chips 91%.
+  cut-outs plus 8 single shoes split from the cleanly separable pairs (packed into guess.js). A long blob (h/w > 1.45) is
+  never a cap. Shoes go in as a pair: with a shoe type (or "Any piece" in Add a bunch) the camera shows `camTip()`, "both
+  shoes in one photo, side by side, toes up". One shoe alone still reads as socks first (shape can't tell them apart), with
+  Shoes offered; `test/fixtures/single-shoes.json` holds a tester's single shoes that once came out "cap". Leave-one-out: right category 90%, exact type 76%, true type among the chips 91%.
   Retrain after changing features/weights: `node test/guess.mjs --write` (fixture `test/fixtures/closet-masks.json` from cut/).
   `RailGuess.nameFor(colour, type)` makes "Navy crewneck"; the single add sheet uses it too (name is optional now) and takes
   the guessed type when no chip was tapped. Tests: `node test/guess.mjs`, `node test/live.mjs`,

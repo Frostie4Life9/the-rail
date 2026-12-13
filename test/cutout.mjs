@@ -60,6 +60,33 @@ const check = (c, m) => { if (!c) { console.error("FAIL:", m); process.exitCode 
     const rc = RC.refine(img, cm);
     check(rc.ok, `close-up touching all four edges still cuts out (${rc.why || "ok"}, border ${rc.border ?? "-"})`);
   }
+  // widen: a navy tee with a bright print on beige carpet, and a model that only saw the print (a tester's "USA" tee)
+  {
+    const W = 300, H = 400, d = new Uint8ClampedArray(W * H * 4), tee = new Uint8Array(W * H);
+    let sd = 11; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, inT = (x > 80 && x < 220 && y > 100 && y < 330) || (x > 40 && x < 260 && y > 100 && y < 160);
+      const print = x > 105 && x < 195 && y > 140 && y < 180, paper = x > 30 && x < 80 && y > 345 && y < 390;
+      tee[i] = inT ? 1 : 0;
+      const c = paper ? [240, 240, 236] : print ? (x % 30 < 15 ? [230, 50, 45] : [245, 245, 245]) : inT ? [32, 40, 78] : [150 + rn() * 30, 138 + rn() * 30, 120 + rn() * 30];
+      d.set([...c, 255], i * 4);
+    }
+    const im = { data: d, width: W, height: H }, S = RC.S, logo = new Float32Array(S * S), whole = new Float32Array(S * S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const px = Math.floor((x + .5) * W / S), py = Math.floor((y + .5) * H / S);
+      logo[y * S + x] = px > 105 && px < 195 && py > 140 && py < 180 ? .95 : .02;
+      whole[y * S + x] = tee[py * W + px] ? .95 : .02;
+    }
+    const w = RC.widen(im, logo);
+    let I = 0, U = 0; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const a = w[y * S + x] >= .5, t = tee[Math.floor((y + .5) * H / S) * W + Math.floor((x + .5) * W / S)]; I += a && t; U += a || t; }
+    check(I / U > 0.9, `widen: a print-only mask grows to the whole tee (IoU ${(I / U).toFixed(3)})`);
+    check(RC.widen(im, whole) === whole, "widen: a mask that already has the whole tee is left alone");
+    // a print on a tee the same colour as the floor: nothing to grow into without spilling, so keep the model's mask
+    const same = new Uint8ClampedArray(d); for (let i = 0; i < W * H; i++) if (tee[i] && !(logo[0] && 0)) { const x = i % W, y = (i - x) / W; if (!(x > 105 && x < 195 && y > 140 && y < 180)) same.set([160, 150, 132], i * 4); }
+    const ws = RC.widen({ data: same, width: W, height: H }, logo);
+    let n = 0; for (let i = 0; i < S * S; i++) n += ws[i] >= .5;
+    check(n / (S * S) < 0.2, `widen: never spills into the floor (${(n / (S * S) * 100).toFixed(0)}% of the frame)`);
+  }
   const x = RC.prep(img);
   check(x.length === 3 * S * S && Math.abs(x[0] - (92 / 196 - .485) / .229) < 0.6, "prep: normalised 3x320x320 input");
 }
@@ -158,6 +185,21 @@ const iou = await page.evaluate(async () => {
   return I / U;
 });
 check(iou > 0.95, `cut-out outline matches the real shirt (IoU ${iou.toFixed(3)})`);
+// a tester's navy "USA" tee on carpet (from their screenshot): the model alone sees only the print (at the live guide's
+// 240px) or part of the shirt (at 450px). Widened, it's the whole shirt either way.
+for (const width of [240, 450]) {
+  const tee = await page.evaluate(async width => {
+    const i = await new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.src = "test/fixtures/print-tee-on-carpet.jpg"; });
+    const c = document.createElement("canvas"); c.width = width; c.height = Math.round(i.height * width / i.width); const g = c.getContext("2d"); g.drawImage(i, 0, 0, c.width, c.height);
+    const img = g.getImageData(0, 0, c.width, c.height), m = await RailCut.run(img), w = RailCut.widen(img, m);
+    const cov = a => a.reduce((s, v) => s + (v >= .5), 0) / a.length, r = RailCut.refine(img, w);
+    // the shirt's sleeves, middle and hem must be in; a carpet corner must not
+    const at = (x, y) => r.alpha[Math.round(y * img.height) * img.width + Math.round(x * img.width)];
+    return { model: cov(m), widened: cov(w), ok: r.ok, parts: [at(.12, .42), at(.85, .42), at(.5, .65), at(.5, .82)], corner: at(.05, .05) };
+  }, width);
+  check(tee.widened > 0.27 && tee.ok && tee.parts.every(a => a > .5) && tee.corner === 0,
+    `print tee at ${width}px: model alone ${(tee.model * 100).toFixed(0)}% of the frame, widened ${(tee.widened * 100).toFixed(0)}%, sleeves to hem cut out`);
+}
 
 // the colour is measured from the cut-out and filled in as a clothing name, with its swatch
 const auto = await page.inputValue("#a-colour");

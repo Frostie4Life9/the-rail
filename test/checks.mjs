@@ -12,7 +12,12 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..")
 fs.mkdirSync(outDir, { recursive: true });
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const VERSION = /const VERSION = "([^"]+)"/.exec(html)[1];
-const items = [...html.slice(html.indexOf("const CHANGES"), html.indexOf("const SLOTS")).matchAll(/\{id: "([a-z0-9-]+)"/g)].map(m => m[1]);
+// this build's items: the newest CHANGES entry only (older builds' entries stay in the list until they're answered)
+const changes = html.slice(html.indexOf("const CHANGES"), html.indexOf("const SLOTS")), next = changes.indexOf("{v: ", changes.indexOf("{v: ") + 1);
+const items = [...changes.slice(0, next > 0 ? next : undefined).matchAll(/\{id: "([a-z0-9-]+)"/g)].map(m => m[1]);
+// older builds' items count as answered already, so the walk below is this build's list
+const older = {};
+if (next > 0) for (const e of changes.slice(next).matchAll(/\{v: "([^"]+)"[\s\S]*?\]\}/g)) for (const m of e[0].matchAll(/\{id: "([a-z0-9-]+)"/g)) older[`${e[1]}/${m[1]}`] = { answer: "works", note: "", at: 1, sent: 1 };
 
 const types = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".wasm": "application/wasm", ".webmanifest": "application/manifest+json" };
 const server = http.createServer((req, res) => {
@@ -72,7 +77,7 @@ async function phone({ owner }) {
   // owner: closet through the GitHub token, signed in with Google too (how Skyler runs it); tester: an ordinary account
   const cfg = owner ? { owner: "Frostie4Life9", repo: "the-rail-data", branch: "main", token: "test-token", mode: "github", session: "sess", me }
                     : { mode: "account", session: "sess", me };
-  await page.addInitScript(c => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("rail.cfg", JSON.stringify(c)); sessionStorage.setItem("seeded", "1"); } }, cfg);
+  await page.addInitScript(({ c, older }) => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("rail.cfg", JSON.stringify(c)); localStorage.setItem("rail.checks", JSON.stringify(older)); sessionStorage.setItem("seeded", "1"); } }, { c: cfg, older });
   await page.goto(base);
   await page.waitForSelector("#view .mast");
   return { page, ctx, W };
