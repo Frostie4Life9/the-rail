@@ -43,6 +43,8 @@
      POST   /report {kind, text, ctx}     anyone signed in: a problem ('report'), an idea ('idea') or an app error ('error')
      GET    /reports                      owner: -> {reports:[...], usage:{accounts, photo_mb}}
      DELETE /reports?id=                  owner: clears one (no id: clears all)
+     GET    /owner/checks                 owner: -> {checks:[{build, item, answer, note, at}]}   "check this build" answers, newest first
+     POST   /owner/checks {build, item, answer, note?}   owner: answer is works | broken | skip; one row per build+item (last answer wins)
      /profile, /friends, /u/<handle>, /shares   profiles and friends: see "profiles and friends" near the end
 
    Variables: GOOGLE_CLIENT_ID (comma list: the app's current client first; older ones keep working during a switch), OWNER_EMAIL, OWNER_REPO, ALLOW_ORIGINS (comma list), MAX_ACCOUNTS, PHOTO_MB_TOTAL,
@@ -131,6 +133,7 @@ async function init(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS joins (uid TEXT PRIMARY KEY, code TEXT NOT NULL, at INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS backup_blobs (k TEXT PRIMARY KEY, sha TEXT NOT NULL, at INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS handoffs (k TEXT PRIMARY KEY, cred TEXT NOT NULL, exp INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS checks (build TEXT NOT NULL, item TEXT NOT NULL, answer TEXT NOT NULL, note TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (build, item))'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, email TEXT, kind TEXT NOT NULL, text TEXT NOT NULL, ctx TEXT NOT NULL, at INTEGER NOT NULL)'),
     ...SOCIAL_TABLES.map(t => env.DB.prepare(t))
   ]);
@@ -221,6 +224,25 @@ async function route(request, env) {
       .bind(t.uid, t.sub, t.email, t.name, now).run();
     try { await ensureProfile(env, t); } catch (e) { console.error('rail-api test profile', e && e.message); }
     return json({ token: await makeToken(env, t.uid), me: meOut({ ...t, owner: false, gh: false, test: true }, env) });
+  }
+
+  /* "Check this build": the owner answers each build's check items (CHANGES in index.html) with Works / Broken / Skip.
+     Claude reads these before new work (see CLAUDE.md): SELECT * FROM checks ORDER BY at DESC on the rail D1 database. */
+  if (p === '/owner/checks') {
+    if (!me.owner || me.test) return json({ error: 'owner only' }, 403);
+    if (M === 'GET') return json({ checks: (await env.DB.prepare('SELECT build, item, answer, note, at FROM checks ORDER BY at DESC LIMIT 500').all()).results || [] });
+    if (M !== 'POST') return json({ error: 'method not allowed' }, 405);
+    if (!(await limit(env, 'chk:' + me.uid, 300, 3600))) return json({ error: 'too many answers, try again soon' }, 429);
+    const { j, err } = await body(request, 8192); if (err) return err;
+    const build = String(j.build || ''), item = String(j.item || ''), answer = String(j.answer || '');
+    if (!/^\d{4}\.\d\d\.\d\d-[a-z]{1,3}$/.test(build) || !/^[a-z0-9-]{1,40}$/.test(item)) return json({ error: 'bad check id' }, 400);
+    if (!['works', 'broken', 'skip'].includes(answer)) return json({ error: 'answer is works, broken or skip' }, 400);
+    const note = answer === 'broken' ? String(j.note || '').replace(/\u0000/g, '').trim().slice(0, 1000) : '';
+    const at = Number(j.at) > 0 && Number(j.at) <= Date.now() + 60000 ? Math.round(Number(j.at)) : Date.now();
+    // an older answer (sent late from an offline phone) never overwrites a newer one
+    await env.DB.prepare('INSERT INTO checks (build, item, answer, note, at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(build, item) DO UPDATE SET answer = ?3, note = ?4, at = ?5 WHERE excluded.at >= checks.at')
+      .bind(build, item, answer, note, at).run();
+    return json({ ok: true });
   }
 
   if (p === '/owner/photos/move' && M === 'POST') {
@@ -340,7 +362,7 @@ async function usage(env) {
    night's snapshot in one tree + commit + branch update. Photos and files are referenced by their blob, so a snapshot
    costs a few requests no matter how big the closets get.
 
-   Layout of a snapshot: db/<table>.json (users, invites, codes, joins, reports, profiles, friend_reqs, friends, blocks, shares, files, photos: rows; files/photos rows
+   Layout of a snapshot: db/<table>.json (users, invites, codes, joins, reports, profiles, friend_reqs, friends, blocks, shares, checks, files, photos: rows; files/photos rows
    without their contents), files/<uid>/<path>, photos/<uid>/<path>, README.md. Not included: kv (holds the sealed
    GitHub token), rl, backup_blobs. Restore: worker/restore.mjs turns a checkout into SQL for `wrangler d1 execute`. */
 const BACKUP_DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -390,6 +412,7 @@ async function backupStep(env, now = new Date(), { force = false } = {}) {
     friends: await rows(`SELECT a, b, at FROM friends WHERE a NOT IN ${TEST_UIDS} AND b NOT IN ${TEST_UIDS} ORDER BY a, b`),
     blocks: await rows(`SELECT src, dst, at FROM blocks WHERE src NOT IN ${TEST_UIDS} AND dst NOT IN ${TEST_UIDS} ORDER BY src, dst`),
     shares: await rows(`SELECT id, uid, at, fit FROM shares WHERE uid NOT IN ${TEST_UIDS} ORDER BY id`),
+    checks: await rows('SELECT build, item, answer, note, at FROM checks ORDER BY build, item'),
     files: files.filter(f => f.blob).map(({ uid, path, sha, at }) => ({ uid, path, sha, at })),
     photos: photos.filter(p => p.blob).map(({ uid, path, size, at }) => ({ uid, path, size, at })),
   };

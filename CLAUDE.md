@@ -6,6 +6,27 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   Versions are date-based: `YYYY.MM.DD-a` (then `-b`, `-c`… for more releases the same day). The new-version
   bar at the bottom of index.html reads `VERSION` from the live page and only shows when it's newer; test it
   with `node test/update-bar.mjs`.
+- **Check this build (Skyler's rule, since 2026.12.13-a). Two hard rules for every session:**
+  1. **Before starting new work, read Skyler's latest answers and fix anything Broken first.** Query the `checks` table in
+     the `rail` D1 database (id `821def7a-20ee-486c-af6a-ae1cdfe2f67f`): `SELECT build, item, answer, note, datetime(at/1000,'unixepoch') AS at FROM checks ORDER BY at DESC LIMIT 30`.
+     Ways in: the Cloudflare connector (`mcp__Cloudflare_API__d1_studio` with that database id, or `execute` →
+     `POST /accounts/{accountId}/d1/database/<id>/query` with `{sql}`); `npx wrangler d1 execute rail --remote --command "<sql>"`
+     with a Cloudflare token; or the nightly backup (`db/checks.json` on the `backup-<weekday>` branches of the-rail-data).
+     `answer` is works | broken | skip; `note` is Skyler's text for Broken; `build` + `item` match `CHANGES` in index.html.
+     A Broken item stays Broken until Skyler answers it again, so the fix build adds its own check item for the fix.
+     Skipped and unanswered items are just not checked yet: mention them, don't fix blind.
+  2. **No build ships without 1-3 check items.** Add an entry at the top of `CHANGES` (right above `SLOTS` in index.html):
+     `{v: VERSION, what: "one line", check: [{id, text, go: {tab, sel, open?}}]}`. `text` is plain English naming the exact
+     screen and control ("Closet, a piece's sheet: Style it opens Suggest fits built around that piece"). `id` is short
+     kebab-case, unique in the build. `go.tab` is today | closet | hamper | worn | settings | me; `go.sel` is a CSS selector
+     for the control (first visible match is ringed); `go.open` is optional, clicked first. Make sure the selector exists
+     on that screen for the owner. `node test/checks.mjs <data> <out>` checks the newest entry has 1-3 items and walks the
+     flow. Drop entries older than ~60 days once answered. Report the check items in the write-up you give Skyler.
+  How it works: owner only (`chkOn()`: owner, not test mode; testers never see it or call the endpoint). The gear gets a
+  violet dot while items have no answer; Settings → Check this build lists open items and "Start checking" opens a panel
+  docked above the tabs (Works / Broken + optional note / Skip / Show me, which switches tab and rings the control).
+  Answers live in `rail.checks` on the phone and go to the Worker (`GET|POST /owner/checks`, owner only, last answer per
+  build+item wins, a late older answer never overwrites a newer one) once the owner is signed in with Google.
 - `engine.js` — the free in-app fit engine ("Suggest fits"; no AI). A linear model over named features: `PRIOR` (hand)
   + `TUNED` (learned). Retrain after a few weeks of new fits: `node test/engine-train.mjs <the-rail-data> --write`
   (5-fold by-day cross-validation, then writes TUNED). `FIXED` weights (rotation, safety, church formality) are policy
@@ -85,7 +106,11 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   the paper it found and cropped to the piece (`cropOf`). The model runs in ONNX Runtime's proxy worker so the page never
   freezes (falls back to a fresh main-thread copy, `?direct`, if the worker can't start). Until the model loads, or if it
   fails or takes >4 s a run 3 times, the fallback is a fixed dashed outline per type
-  (`SIL`, 300x400 frame) and a fixed paper box. `photo.js` (pure functions, `RailPhoto`) white-balances
+  (`SIL`, 300x400 frame) and a fixed paper box. Print fix (2026.12.13-b): U²-Net-p is a saliency model and can lock onto a
+  bright print on a dark tee (a tester's navy "USA" tee came out as just the letters). `RailCut.widen(img, m)` learns the floor
+  colour from the frame border and grows the mask to the whole not-floor blob it sits in (holes filled), only when the
+  model's mask is under 80% of that blob and the blob stays off the border; used by the live guide and `RailCut.cut`.
+  Test fixture: `test/fixtures/print-tee-on-carpet.jpg` (in `test/cutout.mjs`). `photo.js` (pure functions, `RailPhoto`) white-balances
   each shot from that paper (reads the brightest cluster in the box so half-covered paper still works, falls back to a gentle ±4% gray-world and says "approximate"; a shadow toe keeps near-blacks from being lifted or tinted), lets you tap anything white
   to re-fix, and the shot is cropped to the outline (`FRAME.garment`). Library photos: no outline/crop, tap-to-fix.
   Items record `colour_ref` (paper / tap / auto); `uncalibrated` is true for auto. Colour is measured, not just typed
@@ -139,7 +164,10 @@ Phone-first PWA for Skyler's daily outfits. Static site on GitHub Pages; no buil
   (`batchReview()`): the guess is the first type chip, alternatives one tap away, tap the photo to rename / recolour / keep
   background / set dressiness, "Same as the one before?" flags doubles, Save all runs one `addItem` per piece.
   Type guessing (`guess.js`, `RailGuess`): shape features of the cut-out's alpha + nearest neighbours among the owner's 67
-  cut-outs (packed into guess.js). Leave-one-out: right category 90%, exact type 76%, true type among the chips 91%.
+  cut-outs plus 8 single shoes split from the cleanly separable pairs (packed into guess.js). A long blob (h/w > 1.45) is
+  never a cap. Shoes go in as a pair: with a shoe type (or "Any piece" in Add a bunch) the camera shows `camTip()`, "both
+  shoes in one photo, side by side, toes up". One shoe alone still reads as socks first (shape can't tell them apart), with
+  Shoes offered; `test/fixtures/single-shoes.json` holds a tester's single shoes that once came out "cap". Leave-one-out: right category 90%, exact type 76%, true type among the chips 91%.
   Retrain after changing features/weights: `node test/guess.mjs --write` (fixture `test/fixtures/closet-masks.json` from cut/).
   `RailGuess.nameFor(colour, type)` makes "Navy crewneck"; the single add sheet uses it too (name is optional now) and takes
   the guessed type when no chip was tapped. Tests: `node test/guess.mjs`, `node test/live.mjs`,

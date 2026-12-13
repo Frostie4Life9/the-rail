@@ -112,6 +112,76 @@
     return C.map(a => { a.sort((p, q) => p - q); return a[a.length >> 1] || 0; });
   }
 
+  /* The model is a saliency model: it finds "the eye-catching thing", and on a dark tee with a bright print that can be
+     the print alone (a tester's navy "USA" tee came out as just the letters). The piece is really the whole blob that
+     isn't floor. So: learn the floor's colour from the frame's border, mark every cell that isn't floor-coloured, and
+     take the not-floor blob the model's mask sits in, holes filled (the print is inside it). Used only when the model
+     clearly found only part of something bigger (its mask is under 80% of that blob), and only when the blob doesn't leak
+     into the floor (mostly clear of the border, under 70% of the frame). Otherwise the model's mask is kept as it is.
+     img: the photo (any size), m: the model mask (S*S, the photo stretched square). Returns m or a widened copy. */
+  const lin = new Float32Array(256).map((_, v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  const fLab = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  function labOf(r, g, b) {
+    const R = lin[r | 0], G = lin[g | 0], B = lin[b | 0];
+    const x = fLab((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.9505), y = fLab(0.2126 * R + 0.7152 * G + 0.0722 * B), z = fLab((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.089);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  }
+  function widen(img, m, opts = {}) {
+    const { width: W, height: H, data } = img, k = 112 / Math.max(W, H), gw = Math.max(8, Math.round(W * k)), gh = Math.max(8, Math.round(H * k)), N = gw * gh;
+    // the photo on a small grid, each cell the mean of the pixels it covers (that smooths carpet speckle), in Lab
+    const L = new Float32Array(N * 3), seed = new Uint8Array(N);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+      const x0 = Math.floor(x * W / gw), x1 = Math.max(x0 + 1, Math.floor((x + 1) * W / gw)), y0 = Math.floor(y * H / gh), y1 = Math.max(y0 + 1, Math.floor((y + 1) * H / gh));
+      const st = Math.max(1, (x1 - x0) >> 2), sy = Math.max(1, (y1 - y0) >> 2);
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let yy = y0; yy < y1; yy += sy) for (let xx = x0; xx < x1; xx += st) { const j = (yy * W + xx) * 4; r += data[j]; g += data[j + 1]; b += data[j + 2]; n++; }
+      L.set(labOf(r / n, g / n, b / n), (y * gw + x) * 3);
+      seed[y * gw + x] = m[Math.min(S - 1, Math.floor((y + 0.5) * S / gh)) * S + Math.min(S - 1, Math.floor((x + 0.5) * S / gw))] >= 0.5 ? 1 : 0;
+    }
+    let seedN = 0; for (let i = 0; i < N; i++) seedN += seed[i];
+    if (!seedN) return m;
+    // the floor: the commonest colour along the border (cells the model doesn't claim). Median per channel, then how
+    // much the border itself varies, so a busy carpet gets a looser "floor-coloured" than a plain sheet.
+    const ring = [], b = 2;
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if ((x < b || y < b || x >= gw - b || y >= gh - b) && !seed[y * gw + x]) ring.push(y * gw + x);
+    if (ring.length < 20) return m;
+    const med = [0, 1, 2].map(c => { const a = ring.map(i => L[i * 3 + c]).sort((p, q) => p - q); return a[a.length >> 1]; });
+    const dOf = i => Math.hypot(L[i * 3] - med[0], L[i * 3 + 1] - med[1], L[i * 3 + 2] - med[2]);
+    const rd = ring.map(dOf).sort((p, q) => p - q), T = Math.min(30, Math.max(12, rd[Math.floor(rd.length * 0.6)] * 2.2));
+    const on = new Uint8Array(N); for (let i = 0; i < N; i++) on[i] = seed[i] || dOf(i) > T ? 1 : 0;
+    // the not-floor blobs the model's mask touches
+    const lab = new Int32Array(N), st = []; let id = 0; const keep = new Set();
+    for (let s0 = 0; s0 < N; s0++) {
+      if (!on[s0] || lab[s0]) continue;
+      lab[s0] = ++id; st.push(s0); let hit = 0, size = 0;
+      while (st.length) {
+        const i = st.pop(), x = i % gw; size++; hit += seed[i];
+        for (const j of [x > 0 ? i - 1 : -1, x < gw - 1 ? i + 1 : -1, i - gw, i + gw]) if (j >= 0 && j < N && on[j] && !lab[j]) { lab[j] = id; st.push(j); }
+      }
+      if (hit >= Math.max(2, seedN * 0.2)) keep.add(id);
+    }
+    const blob = new Uint8Array(N); for (let i = 0; i < N; i++) blob[i] = keep.has(lab[i]) ? 1 : 0;
+    // fill holes: whatever the border can't reach through non-blob cells is inside the piece
+    const out = new Uint8Array(N);
+    for (let i = 0; i < N; i++) { const x = i % gw, y = (i - x) / gw; if (!blob[i] && (x === 0 || y === 0 || x === gw - 1 || y === gh - 1)) { out[i] = 1; st.push(i); } }
+    while (st.length) { const i = st.pop(), x = i % gw; for (const j of [x > 0 ? i - 1 : -1, x < gw - 1 ? i + 1 : -1, i - gw, i + gw]) if (j >= 0 && j < N && !blob[j] && !out[j]) { out[j] = 1; st.push(j); } }
+    let area = 0, bOn = 0, bN = 0;
+    for (let i = 0; i < N; i++) {
+      if (!out[i]) area++;
+      const x = i % gw, y = (i - x) / gw;
+      if (x === 0 || y === 0 || x === gw - 1 || y === gh - 1) { bN++; bOn += !out[i]; }
+    }
+    const why = { seed: seedN / N, area: area / N, border: bOn / bN, T };
+    if (opts.debug) opts.debug(why);
+    if (seedN > area * 0.8 || area / N > 0.7 || bOn / bN > 0.25) return m;   // the model had it, or the "blob" is floor
+    const w = new Float32Array(S * S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const i = Math.min(gh - 1, Math.floor((y + 0.5) * gh / S)) * gw + Math.min(gw - 1, Math.floor((x + 0.5) * gw / S));
+      w[y * S + x] = out[i] ? m[y * S + x] : Math.max(m[y * S + x], 0.9);
+    }
+    return w;
+  }
+
   /* model mask (S*S, 0..1) + the photo -> refined cut-out */
   function refine(img, m) {
     const { width: W, height: H, data } = img, N = W * H;
@@ -203,9 +273,9 @@
     turn = go.catch(() => {});
     return go;
   }
-  async function cut(img, onProgress) { return refine(img, await run(img, onProgress)); }
+  async function cut(img, onProgress) { return refine(img, widen(img, await run(img, onProgress))); }
 
   const MODEL = "u2netp.onnx", MODEL_BYTES = 4574861;
-  const api = { S, prep, norm, upsample, guided, pieces, floorColour, refine, load, run, cut, MODEL, MODEL_BYTES };
+  const api = { S, prep, norm, upsample, guided, pieces, floorColour, widen, refine, load, run, cut, MODEL, MODEL_BYTES };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.RailCut = api;
 })(typeof self !== "undefined" ? self : this);

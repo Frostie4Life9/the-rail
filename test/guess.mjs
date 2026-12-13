@@ -18,18 +18,33 @@ const toImg = m => {
   for (let i = 0; i < m.w * m.h; i++) data[i * 4 + 3] = bits[i >> 3] >> (i & 7) & 1 ? 255 : 0;
   return { data, width: m.w, height: m.h };
 };
-const rows = masks.map(m => ({ type: m.type, name: m.name, img: toImg(m) })).map(r => ({ ...r, v: R.vec(R.features(r.img)) }));
+// One shoe on its own: testers shoot a single shoe too, and its shape (one long blob) used to read as a cap or socks.
+// Every pair that splits cleanly (an empty-ish column near the middle) also gives its two single shoes.
+function halves(img) {
+  const { width: W, height: H, data } = img, col = [];
+  for (let x = 0; x < W; x++) { let s = 0; for (let y = 0; y < H; y++) s += data[(y * W + x) * 4 + 3] > 0; col.push(s); }
+  let bx = -1, bv = Infinity; for (let x = Math.floor(W * 0.3); x < Math.ceil(W * 0.7); x++) if (col[x] < bv) { bv = col[x]; bx = x; }
+  if (bv / H > 0.2) return [];                                 // the shoes overlap: no clean single shoe
+  const part = (a, b) => { const d = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < H; y++) for (let x = a; x < b; x++) d[(y * W + x) * 4 + 3] = data[(y * W + x) * 4 + 3]; return { data: d, width: W, height: H }; };
+  return [part(0, bx), part(bx, W)];
+}
+const rows = [];
+masks.forEach((m, k) => {
+  const img = toImg(m); rows.push({ type: m.type, name: m.name, img, k });
+  if (m.type === "shoes") halves(img).forEach((h, j) => rows.push({ type: "shoes", name: `${m.name} (${j ? "right" : "left"} shoe)`, img: h, k, single: true }));
+});
+for (const r of rows) r.v = R.vec(R.features(r.img));
 
 let exact = 0, slot = 0, offered = 0; const miss = [];
 const conf = {};
 for (let i = 0; i < rows.length; i++) {
-  const train = rows.filter((_, j) => j !== i), g = R.guess(rows[i].img, train), t = rows[i].type;
+  const train = rows.filter(r => r.k !== rows[i].k), g = R.guess(rows[i].img, train), t = rows[i].type;
   if (g.type === t) exact++; if (SLOT[g.type] === SLOT[t]) slot++;
   if (g.options.includes(t)) offered++; else miss.push(`${rows[i].name} (${t}) -> ${g.options.join("/")}`);
   conf[t] = conf[t] || {}; conf[t][g.type] = (conf[t][g.type] || 0) + 1;
 }
 const pct = n => Math.round(n / rows.length * 100);
-console.log(`leave-one-out on ${rows.length} cut-outs: exact type ${pct(exact)}%, right slot ${pct(slot)}%, in the offered options ${pct(offered)}%`);
+console.log(`leave-one-out on ${rows.length} cut-outs (${rows.filter(r => r.single).length} of them single shoes): exact type ${pct(exact)}%, right slot ${pct(slot)}%, in the offered options ${pct(offered)}%`);
 for (const [t, c] of Object.entries(conf)) console.log(`  ${t.padEnd(9)} -> ${Object.entries(c).map(([k, n]) => `${k} ${n}`).join(", ")}`);
 if (miss.length) console.log("not offered:\n  " + miss.join("\n  "));
 
@@ -39,6 +54,21 @@ for (const [k, want] of [["tee", "tee"], ["pants", "trousers"], ["sweat", "crewn
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inPoly(SHAPES[k], x + 0.5, y + 0.5)) data[(y * W + x) * 4 + 3] = 255;
   const g = R.guess({ data, width: W, height: H });
   if (g.type !== want) { console.log(`FAIL: drawn ${k} guessed ${g.type}`); process.exitCode = 1; } else console.log(`ok: drawn ${k} -> ${g.type}`);
+}
+// a tester's single shoes (a Croc, a Nike runner, a high-top from above) once came out "cap": now shoes, or at least
+// on the shoe/sock row with shoes offered, and never cap. Masks traced from the tester's screenshot.
+const tester = JSON.parse(fs.readFileSync(path.join(root, "test/fixtures/single-shoes.json")));
+for (const m of tester) {
+  const g = R.guess(toImg(m));
+  const ok = g.type !== "cap" && g.options.includes("shoes") && (g.type === "shoes" || g.type === "socks");
+  console.log(`${ok ? "ok" : "FAIL"}: tester's ${m.name} -> ${g.type} (${g.options.join("/")})`);
+  if (!ok) process.exitCode = 1;
+}
+// a long, thin blob is never a cap (caps lie nearly square)
+for (const [w, h] of [[40, 100], [100, 40]]) {
+  const data = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (((x - w / 2) / (w / 2)) ** 2 + ((y - h / 2) / (h / 2)) ** 2 < 1) data[(y * w + x) * 4 + 3] = 255;
+  const g = R.guess({ data, width: w, height: h });
+  if (g.type === "cap") { console.log(`FAIL: a ${w}x${h} oval guessed cap`); process.exitCode = 1; } else console.log(`ok: a ${w}x${h} oval -> ${g.type}`);
 }
 console.log("names:", R.nameFor("Navy / white", "crewneck"), "|", R.nameFor("", "tee"));
 if (R.nameFor("Navy / white", "crewneck") !== "Navy and white crewneck" || R.nameFor("", "tee") !== "Tee") { console.log("FAIL: names"); process.exitCode = 1; }
