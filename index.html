@@ -429,6 +429,9 @@ label.f textarea{min-height:60px;resize:vertical}
 .cam-auto{position:absolute;right:12px;bottom:12px;height:36px;padding:0 13px;border-radius:18px;border:0;background:rgba(0,0,0,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .cam-auto[aria-pressed=true]{background:#7BC89A;color:#0E0E0D}
 .cam-auto[hidden]{display:none}
+.cam-zoom{position:absolute;left:12px;bottom:12px;min-width:48px;height:36px;padding:0 13px;border-radius:18px;border:0;background:rgba(0,0,0,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:inherit;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.cam-zoom[aria-pressed=true]{background:#F3F1EC;color:#111}
+.cam-zoom[hidden],.cam-stage.review .cam-zoom{display:none}
 .cam-bot .cam-done{gap:8px;padding:0 14px 0 6px;font-weight:700}
 .cam-bot .cam-done:not(:has(img)){padding:0 16px}
 .cam-done img{width:32px;height:32px;border-radius:16px;object-fit:cover}
@@ -1376,13 +1379,17 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
 <script src="guess.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.13-c";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.19-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 /* Check this build (owner only). Every build adds an entry at the top with 1-3 plain-English things to try on the phone,
    each naming the screen and control (CLAUDE.md: no build ships without them). Skyler answers Works / Broken / Skip in
    Settings, Check this build; answers go to the Worker's checks table, where Claude reads them before new work.
    id: short, stable, unique within the build. go: where Show me takes you: tab, sel (CSS for the control; first one on
    screen wins), open (optional selector clicked first, e.g. a <details> summary). Keep entries for about 60 days. */
 const CHANGES = [
+  {v: "2026.12.19-a", what: "Camera: a 0.5x button for the wide lens, so a whole piece fits in the frame.", check: [
+    {id: "zoom-btn", text: "Phone, Closet, Add a piece, Take photo: a 0.5x button sits at the bottom left of the camera picture. Tap it and the view gets wider (more floor around the piece); tap it again to go back to normal.", go: {tab: "closet", sel: "#view .mast h1"}},
+    {id: "zoom-shot", text: "Phone, same camera at 0.5x: the outline still finds the piece and a photo taken wide cuts out and saves like any other. (No 0.5x button on your phone's camera? Tell me which phone.)", go: {tab: "closet", sel: "#view .mast h1"}},
+  ]},
   {v: "2026.12.13-c", what: "Suggest fits: staple a piece, and every fit is built around it.", check: [
     {id: "staple", text: "Today, Suggest fits: tap + Staple a piece, pick your barrel jeans. All three fits should include them, and Stapled: Barrel jeans with an x shows above the weather chips.", go: {tab: "today", sel: "[data-act=suggest]"}},
     {id: "unstaple", text: "Same sheet: tap Show others (the jeans stay), then tap the Stapled chip. The staple goes away and fits are free again.", go: {tab: "today", sel: "[data-act=suggest]"}},
@@ -3708,7 +3715,7 @@ function openCamera(type, file, batch) {
     const GW = 90, GH = 120;   // the small grid the guide works on (3:4)
     const typeChips = () => (batch ? [["auto", "Any piece"], ...typeEntries()] : typeEntries()).map(([k, l]) => `<button type="button" data-ct="${k}" aria-pressed="${k === st.type}">${esc(l)}</button>`).join("");
     el.innerHTML = `<div class="cam-top"><button class="cam-x" data-c="close" aria-label="Close camera"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="cam-types">${typeChips()}</div></div>
-      <div class="cam-stage"><video playsinline muted autoplay></video><canvas hidden></canvas><div class="ov">${camOverlay(st.type)}</div><div class="cam-badge" hidden></div>${batch ? `<div class="cam-flash"></div><button class="cam-auto" data-c="auto" hidden></button>` : ""}</div>
+      <div class="cam-stage"><video playsinline muted autoplay></video><canvas hidden></canvas><div class="ov">${camOverlay(st.type)}</div><div class="cam-badge" hidden></div><button class="cam-zoom" data-c="zoom" aria-pressed="false" aria-label="Wide view, 0.5x" hidden>0.5x</button>${batch ? `<div class="cam-flash"></div><button class="cam-auto" data-c="auto" hidden></button>` : ""}</div>
       <p class="cam-tip"${camTip(st.type) ? "" : " hidden"}>${camTip(st.type)}</p>
       <p class="cam-hint">${CAM_HINT}</p>
       <div class="cam-bot"></div>
@@ -3866,6 +3873,7 @@ function openCamera(type, file, batch) {
       const b = e.target.closest("[data-c]"), c = b && b.dataset.c;
       if (c === "close" || c === "done") return close(batch ? true : null);
       if (c === "lib") return $c("[data-c=lib-in]").click();
+      if (c === "zoom") return zoomToggle();
       if (c === "auto") { ls("rail.autoshoot", !autoOn()); A.since = 0; autoBtn(); const sh = $c(".cam-shut"); if (sh) sh.classList.remove("arming"); return; }
       if (c === "shoot" && batch) return batchShot();
       if (c === "shoot" && !st.busy) {
@@ -3892,12 +3900,43 @@ function openCamera(type, file, batch) {
       if (batch) { const fs = [...e.target.files]; e.target.value = ""; return batchFiles(fs); }
       fromFile(e.target.files[0]).catch(() => toast("Couldn't open that photo."));
     });
+    // 0.5x: the phone's wide lens, so a whole piece fits without standing over it. Chrome/Android exposes it as zoom < 1 on the
+    // track; iPhone Safari lists it as its own "Back Ultra Wide Camera", so there we swap cameras. No wide lens: no button.
+    const Z = {mode: "", low: false, main: "", ultra: ""}, zbtn = $c(".cam-zoom");
+    const zoomPaint = () => { zbtn.hidden = !Z.mode || !st.stream; zbtn.setAttribute("aria-pressed", Z.low); zbtn.setAttribute("aria-label", Z.low ? "Back to normal view, 1x" : "Wide view, 0.5x"); };
+    async function zoomInit() {
+      Z.mode = ""; Z.low = false; zoomPaint();
+      const tr = st.stream && st.stream.getVideoTracks()[0]; if (!tr) return;
+      const caps = tr.getCapabilities ? tr.getCapabilities() : {}, cur = (tr.getSettings && tr.getSettings().deviceId) || "";
+      if (caps.zoom && caps.zoom.min <= 0.5) Z.mode = "zoom";
+      else {
+        const ds = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+        const u = ds.find(d => /ultra/i.test(d.label) && !/front|user/i.test(d.label));
+        if (u) { Z.mode = "dev"; Z.ultra = u.deviceId; Z.main = cur === u.deviceId ? "" : cur; Z.low = cur === u.deviceId; }
+      }
+      zoomPaint();
+    }
+    async function zoomToggle() {
+      if (!Z.mode || !st.stream || st.zooming) return; st.zooming = true;
+      const want = !Z.low;
+      try {
+        if (Z.mode === "zoom") await st.stream.getVideoTracks()[0].applyConstraints({advanced: [{zoom: want ? 0.5 : 1}]});
+        else {
+          const id = want ? Z.ultra : Z.main, vc = {width: {ideal: 1920}, height: {ideal: 1920}};
+          const ns = await navigator.mediaDevices.getUserMedia({audio: false, video: id ? {...vc, deviceId: {exact: id}} : {...vc, facingMode: {ideal: "environment"}}});
+          st.stream.getTracks().forEach(t => t.stop()); st.stream = ns; video.srcObject = ns; await video.play().catch(() => {});
+        }
+        Z.low = want; L.pc = L.prev = L.paper = null; L.ready = false;
+      } catch { toast("Couldn't switch the camera view."); }
+      st.zooming = false; zoomPaint();
+    }
     async function startCam() {
       st.orig = st.fixed = null; st.fromCam = false;
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error("no camera");
         st.stream = st.stream || await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: "environment"}, width: {ideal: 1920}, height: {ideal: 1920}}});
         video.srcObject = st.stream; await video.play().catch(() => {});
+        zoomInit().catch(() => {});
       } catch (e) { st.stream = null; st.camDenied = e && (e.name === "NotAllowedError" || e.name === "SecurityError"); }
       live();
     }
