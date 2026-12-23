@@ -76,12 +76,17 @@ check(await page.isVisible(".setup [data-act=add-bunch] >> text=Add more"), "aft
 await page.evaluate(() => suggestSheet()); await page.waitForSelector("#sheet.on");
 await page.waitForTimeout(300);
 const msg = await page.textContent("#sheet");
-check(/Add bottoms, shoes and socks to your closet first/.test(msg) && !/laundry/.test(msg), "Suggest fits names the missing categories");
+check(/Add bottoms and shoes to your closet first/.test(msg) && !/laundry/.test(msg), "Suggest fits names the missing categories");
 await page.click("[data-s=close]"); await page.waitForTimeout(400);
 
-for (const s of ["top", "top", "bottom", "bottom", "shoes", "socks", "cap"]) await F.add(s);
+for (const s of ["bottom", "shoes"]) await F.add(s);
+await page.waitForSelector(".first-fit .fit");
+check(await page.isVisible(".first-fit [data-act=first-wear]"), "top, bottom and shoes (no socks): Today shows a first fit");
+check(await page.isVisible(".setup .slots >> text=Socks 0, optional"), "socks are marked optional");
+await F.shot("1b-first-fit");
+for (const s of ["top", "bottom", "cap"]) await F.add(s);
 await page.waitForSelector(".setup li.now >> text=Check your fit rules");
-check(await page.isVisible(".setup li.done >> text=Add your pieces"), "closet step ticks off once top/bottom/shoes/socks are in");
+check(await page.isVisible(".setup li.done >> text=Add your pieces"), "closet step ticks off once top/bottom/shoes are in");
 // the rules that matter most sit right on the card: styles, caps, the weather's town
 const pressed = async (k, v) => (await page.getAttribute(`.setup [data-act=rule][data-k=${k}][data-v="${v}"]`, "aria-pressed")) === "true";
 check(await pressed("cap", "optional"), "friend default on the card: caps when they help");
@@ -93,6 +98,7 @@ check(true, "changing caps on the card works and stays on Today");
 await F.shot("2-rules-step");
 await page.click(".setup [data-act=rules-ok]");
 await page.waitForSelector(".setup li.now >> text=Get your first fits");
+check(await page.isVisible(".first-fit .fit"), "the first fit stays after confirming rules");
 check(await until(() => F.file("wardrobe.json")?.rules), "confirming rules saves them");
 check(!(await page.isVisible("[data-act=rules-ok]")), "back on Today after confirming");
 await F.shot("4-fits-step");

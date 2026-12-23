@@ -546,7 +546,8 @@
     // outside the day's style. Its slot holds only that piece; the other slots stay as they are.
     const must = opts.must ? (data.wardrobe.items || []).find(i => i.code === opts.must && !i.retired) : null;
     if (must && B[must.slot]) B = Object.assign({}, B, {[must.slot]: [must]});
-    ["top", "bottom", "shoes", "socks"].forEach(k => { if (!B[k].length) problems.push("No clean " + k + " available"); });
+    // socks can be left out (rules.socksOptional, testers): a fit needs them only while this person has to wear some
+    ["top", "bottom", "shoes"].concat(rules.socksOptional ? [] : ["socks"]).forEach(k => { if (!B[k].length) problems.push("No clean " + k + " available"); });
     // dressier styles drop the cap (smart casual: only when it helps)
     const capRule = must && must.slot === "cap" ? "always" : !sty ? rules.cap : sty.cap === "never" || rules.cap === "never" ? "never" : "optional";
     if (capRule === "always" && !B.cap.length) problems.push("No clean cap available");
@@ -586,7 +587,7 @@
     const pool = cands.slice(0, 300);
     // socks and cap depend on what the outfit looks like, so they're picked per outfit
     pool.forEach(c => {
-      let bs = -1e9, bc = -1e9;
+      let bs = B.socks.length ? -1e9 : 0, bc = -1e9;
       if (sty) c.out.style = o.style;
       B.socks.forEach(k => { const v = dot(w, sockFeats(ctx, k, c.out)) + (rand() - .5) * .3; if (v > bs) { bs = v; c.out.socks = k; } });
       if (capRule !== "never") B.cap.forEach(k => { const v = dot(w, capFeats(ctx, k, c.out)) + (rand() - .5) * .3; if (v > bc) { bc = v; c.out.cap = k; } });
@@ -623,7 +624,7 @@
     }
     const fits = picked.map(c => {
       const out = c.out, note = {};
-      const F = merge(coreFeats(ctx, o, wx, out, note), sockFeats(ctx, out.socks, out, note),
+      const F = merge(coreFeats(ctx, o, wx, out, note), out.socks ? sockFeats(ctx, out.socks, out, note) : {},
         out.belt ? beltFeats(ctx, out.belt, out, note) : {}, out.tie ? tieFeats(ctx, out.tie, out, note) : {});
       // reasons: the features that added the most to this fit's score, in plain words
       const why = Object.keys(note).filter(k => k !== "warmOK" && (w[k] || 0) * (F[k] || 0) > .3).sort((a, b) => w[b] * F[b] - w[a] * F[a]).map(k => note[k]);

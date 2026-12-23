@@ -109,6 +109,7 @@ img{display:block;max-width:100%}
 .day-style .rl{flex:none;margin:0 4px 0 0;font-size:13.5px;font-weight:600;color:var(--muted)}
 .chip{min-height:36px;padding:0 14px;border-radius:999px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);font-size:14px;font-weight:600;white-space:nowrap;color:var(--text);display:inline-flex;align-items:center}
 .chip[aria-pressed=true]{background:var(--text);color:var(--page);box-shadow:none}
+.first-fit{margin-top:22px}
 .setup{margin-top:22px;padding:24px 20px 20px;border-radius:24px;background:var(--surface)}
 .setup h3{font-family:var(--display);font-weight:800;text-transform:lowercase;font-size:44px;line-height:.8;letter-spacing:-.015em}
 .setup .lead{color:var(--muted);margin-top:10px}
@@ -1379,13 +1380,17 @@ body:has(#view .fab) .fb-end{margin-bottom:64px}
 <script src="guess.js"></script>
 <script>
 "use strict";
-const VERSION = "2026.12.19-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
+const VERSION = "2026.12.23-a";   // date-based: YYYY.MM.DD-letter (a, b, c… for same-day releases). Keep sw.js in step.
 /* Check this build (owner only). Every build adds an entry at the top with 1-3 plain-English things to try on the phone,
    each naming the screen and control (CLAUDE.md: no build ships without them). Skyler answers Works / Broken / Skip in
    Settings, Check this build; answers go to the Worker's checks table, where Claude reads them before new work.
    id: short, stable, unique within the build. go: where Show me takes you: tab, sel (CSS for the control; first one on
    screen wins), open (optional selector clicked first, e.g. a <details> summary). Keep entries for about 60 days. */
 const CHANGES = [
+  {v: "2026.12.23-a", what: "Testers: socks are optional, and Today shows a first fit once there's a top, pants and shoes.", check: [
+    {id: "first-fit", text: "Phone or PC: Settings, Try it as a new user, Start as a new user. Add one top, one pair of pants and shoes (no socks). Today shows Your first fit with a Wearing this button.", go: {tab: "settings", sel: "[data-act=test-start]"}},
+    {id: "own-socks", text: "Phone or PC, your own closet: Today, Suggest fits (or Suggest more fits). Every fit still includes socks.", go: {tab: "today", sel: "[data-act=suggest]"}},
+  ]},
   {v: "2026.12.19-a", what: "Camera: a 0.5x button for the wide lens, so a whole piece fits in the frame.", check: [
     {id: "zoom-btn", text: "Phone, Closet, Add a piece, Take photo: a 0.5x button sits at the bottom left of the camera picture. Tap it and the view gets wider (more floor around the piece); tap it again to go back to normal.", go: {tab: "closet", sel: "#view .mast h1"}},
     {id: "zoom-shot", text: "Phone, same camera at 0.5x: the outline still finds the piece and a photo taken wide cuts out and saves like any other. (No 0.5x button on your phone's camera? Tell me which phone.)", go: {tab: "closet", sel: "#view .mast h1"}},
@@ -1606,11 +1611,12 @@ const dressy = () => myStyles().some(k => k !== "casual");
 // Which style today: the last one picked (kept on this phone), if it's still one of theirs.
 const dayStyle = () => { const k = ls("rail.style"); return myStyles().includes(k) ? k : myStyles()[0]; };
 const LEVELS = ["Loungewear", "Casual", "Smart casual", "Business casual", "Business"];
-const engineRules = () => { const r = myRules(); return {cap: r.cap, labShortSleeve: !!r.labDays}; };
+const engineRules = () => { const r = myRules(); return {cap: r.cap, labShortSleeve: !!r.labDays, socksOptional: !isOwnerUser()}; };
 // First visit: a 3-step card on Today until the person logs their first fit (or skips it).
-const CORE_SLOTS = [["top", "Tops", 3], ["bottom", "Bottoms", 2], ["shoes", "Shoes", 1], ["socks", "Socks", 1]];
+const CORE_SLOTS = [["top", "Tops", 3], ["bottom", "Bottoms", 2], ["shoes", "Shoes", 1]];
 const slotCount = slot => items().filter(i => i.slot === slot && !i.avoid).length;
-const missingSlots = () => CORE_SLOTS.filter(([k]) => !slotCount(k)).map(([, l]) => l.toLowerCase());
+// Socks are optional for testers; the owner's fits always have them.
+const missingSlots = () => CORE_SLOTS.concat(isOwnerUser() ? [["socks", "Socks", 1]] : []).filter(([k]) => !slotCount(k)).map(([, l]) => l.toLowerCase());
 const inSetup = () => !isOwnerUser() && !!S.wardrobe && !S.wardrobe.setup_done && !(S.log?.worn || []).length;
 function rulesSummary() {
   const r = myRules();
@@ -1623,20 +1629,41 @@ function setupHtml() {
   const step = !closetOk ? 1 : !rulesOk ? 2 : 3, cls = i => i < step ? "done" : i === step ? "now" : "later";
   const first = (cfg.me?.name || "").split(" ")[0];
   return `<section class="setup" aria-label="Set up The Rail"><h3>${first ? `Welcome, ${esc(first)}` : "Welcome to The Rail"}</h3>
-    <p class="lead">Three steps and it starts building fits from your own closet and the weather.</p>
+    <p class="lead">${closetOk ? "Check your rules so the next fits suit you." : "Add a top, a pair of pants and shoes, and your first fit shows up right here."}</p>
     <ol>
       <li class="${closetOk ? "done" : step === 1 ? "now" : ""}"><b>Add your pieces</b>
         ${closetOk ? "" : `<p>Lay each one flat with something plain white in the shot: printer paper, a receipt or a napkin all work. Phones tint every photo, and the white lets the app show your navy as navy, not black. With Add a bunch the camera stays open: swap pieces and it shoots, cuts out and names each one for you.</p>`}
-        <div class="slots">${CORE_SLOTS.map(([k, l, want]) => { const c = slotCount(k); return `<span class="${c ? "ok" : ""}">${l} ${c}${c < want ? `/${want}` : ""}</span>`; }).join("")}<span class="${slotCount("cap") ? "ok" : ""}">Caps ${slotCount("cap")}, optional</span></div>
+        <div class="slots">${CORE_SLOTS.map(([k, l, want]) => { const c = slotCount(k); return `<span class="${c ? "ok" : ""}">${l} ${c}${c < want ? `/${want}` : ""}</span>`; }).join("")}${[["socks", "Socks"], ["cap", "Caps"]].map(([k, l]) => `<span class="${slotCount(k) ? "ok" : ""}">${l} ${slotCount(k)}, optional</span>`).join("")}</div>
         <div class="actions"><button class="btn ${step === 1 ? "primary" : "ghost"}" data-act="add-bunch">${n ? "Add more" : "Add a bunch"}</button><button class="btn ghost" data-act="add-item">One piece</button></div></li>
       <li class="${cls(2)}"><b>Check your fit rules</b>
         ${step === 2 ? quickRulesHtml() : `<p>${rulesOk ? "Set: " : "Starting with "}${esc(rulesSummary())}.</p>
         ${step > 2 ? `<div class="actions"><button class="btn ghost" data-tab="settings">Change rules</button></div>` : ""}`}</li>
       <li class="${cls(3)}"><b>Get your first fits</b>
-        <p>${step === 3 ? "Pick one you'd wear and tap Wearing this. That's how it learns your taste." : step === 2 ? "Right after your rules." : "Unlocks once you've added a top, a bottom, shoes and socks."}</p>
+        <p>${closetOk ? "Your first fit is above. Tap Wearing this when you put one on. That's how it learns your taste." : "Unlocks once you've added a top, a bottom and shoes."}</p>
         ${step === 3 ? `<div class="actions"><button class="btn primary" data-act="suggest">Suggest fits</button></div>` : ""}</li>
     </ol>
     <button class="skip" data-act="skip-setup">I know my way around, hide this</button></section>`;
+}
+// Nobody should have to go looking for their first fit: until a tester logs one, Today shows one as soon as there's a
+// top, a bottom and shoes. Same engine as Suggest fits; the forecast if it loads, a cool day if it doesn't.
+let firstFit = null, firstWxAsked = "";
+function firstFitHtml() {
+  firstFit = null;
+  if (isOwnerUser() || !window.RailEngine || !S.wardrobe || (S.log?.worn || []).length || missingSlots().length) return "";
+  const day = todayStr(), got = wxCache && wxCache.day === day;
+  if (!got && firstWxAsked !== day) { firstWxAsked = day; loadWx().then(() => { if (tab === "today") render(); }); }
+  const wx = got ? wxCache.wx : Object.assign({rain: 0, snow: false, wind: 0}, WX_PRESETS.cool);
+  const occ = OCCASIONS.find(o => o[0] === "class"), style = dayStyle();
+  let f;
+  try {
+    f = RailEngine.suggest({wardrobe: S.wardrobe, log: S.log || {worn: [], planned: []}, laundry: S.laundry || DEFAULTS["laundry.json"]()},
+      {today: day, weather: wx, occasion: {kind: occ[0], phase: occ[2]}, n: 1, rules: engineRules(), style}).fits[0];
+  } catch {}
+  if (!f) return "";
+  firstFit = {date: day, name: f.name, when: occ[1], items: bySlot(f.items), weather: wx, kind: occ[0], style, suggested: f.items, passed: []};
+  return `<div class="first-fit">` + lookHtml({name: f.name, when: "Your first fit", codes: firstFit.items, noteLabel: "Why this works",
+    note: f.why.length ? f.why.map((x, j) => j ? x : x[0].toUpperCase() + x.slice(1)).join(". ") + "." : "",
+    acts: `<button class="btn primary big" data-act="first-wear">${ICON.check} Wearing this</button><button class="btn" data-act="suggest">More fits</button>`}) + `</div>`;
 }
 // Setup step 2, right on the card: the few rules that change the fits most (styles, caps, the weather's town), so a
 // new tester doesn't have to go find them in Settings. The rest (lab days, church) stay in Settings.
@@ -2204,8 +2231,10 @@ function viewToday() {
       : `The Rail's server didn't answer (${esc(pullErr.message)}). Your closet is safe. Try again in a minute.`}
       <div class="actions"><button class="btn primary" data-act="resync">Try again</button></div></div>`);
   out += installHint() + batchWaitingHtml();
-  if (inSetup() && !plan) return out + setupHtml();
+  const first = plan ? "" : firstFitHtml();
+  if (inSetup() && !plan) return out + first + setupHtml();
   out += dayStyleHtml();
+  if (first) return out + first + `<div class="more"><button class="btn ghost" data-act="log-own">Wore something else? Build it</button></div>`;
   if (!items().length) return out + `<div class="empty"><h3>Your closet is empty</h3>Add a few pieces: a couple of tops, a pair of pants, shoes. Fits show up here once there's enough to mix.
       <div class="actions"><button class="btn primary" data-act="add-bunch">Add a bunch</button><button class="btn ghost" data-act="add-item">One piece</button></div></div>`;
   if (!plan) {
@@ -4335,6 +4364,7 @@ document.addEventListener("click", async e => {
   if (act === "month") { diaryOff = Math.max(0, diaryOff + +a.dataset.m); render(); return; }
   if (act === "day") { const el = document.getElementById("e-" + a.dataset.d); if (el) el.scrollIntoView({behavior: "smooth", block: "start"}); return; }
   if (act === "rules-ok") { const fromCard = tab === "today"; run("setRules", {patch: {confirmed: true}}); tab = "today"; render(); if (!fromCard) scrollTo(0, 0); return toast("Rules saved"); }
+  if (act === "first-wear") return firstFit && wearSheet(firstFit);
   if (act === "skip-setup") { run("setupDone", {}); return toast("Setup hidden. Suggest fits is on Today."); }
   if (act === "style-pick") {
     const k = a.dataset.k, cur = myStyles(), on = cur.includes(k);
